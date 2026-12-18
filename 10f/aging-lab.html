@@ -1,0 +1,2591 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiles Mother 10F · 全场景质感与做旧训练室</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  --bg:#0b1012;--panel:rgba(13,19,21,.78);--panel-hi:rgba(18,26,29,.93);
+  --line:rgba(164,196,188,.22);--accent:#d8b377;--teal:#7cd2c2;--text:#eef3f2;--mut:#a7b8b5;
+}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:12.5px/1.45 "Segoe UI","Microsoft YaHei",sans-serif}
+#glCanvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#glCanvas:active{cursor:grabbing}
+.hud{position:fixed;left:14px;right:14px;z-index:10;pointer-events:none;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.hud>*{pointer-events:auto}
+#topBar{top:12px}
+#bottomBar{bottom:12px;justify-content:center;flex-direction:column;gap:5px}
+.pill{display:flex;align-items:center;gap:5px;background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:9px;padding:5px 9px;box-shadow:0 8px 26px rgba(0,0,0,.38)}
+button,select{font:inherit;color:var(--text);background:rgba(24,35,38,.80);border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;transition:all .15s}
+button:hover,select:hover{border-color:var(--teal);background:rgba(32,54,54,.92)}
+button.on{background:rgba(216,179,119,.22);border-color:var(--accent);color:#fff2d6}
+select{max-width:240px;outline:none}
+.push{margin-left:auto}
+.camRow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:center}
+.hint{font-size:11px;color:var(--mut);background:rgba(10,15,17,.65);padding:3px 12px;border-radius:999px;border:1px solid rgba(164,196,188,.14);display:flex;gap:12px;align-items:center}
+.hint b{color:var(--teal);font-weight:500}
+#drawer{position:fixed;top:56px;right:14px;width:308px;max-height:calc(100vh - 130px);overflow:auto;z-index:12;
+  background:var(--panel-hi);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:11px;padding:12px 14px;
+  box-shadow:0 16px 42px rgba(0,0,0,.55);transform:translateX(350px);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .2s ease}
+#drawer.open{transform:translateX(0);opacity:1;pointer-events:auto}
+#drawer header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+#drawer h3{margin:0;font-size:13.5px;color:var(--accent)}
+.sec{margin-top:9px;padding-top:8px;border-top:1px solid rgba(164,196,188,.12)}
+.secLabel{font-size:11px;color:var(--mut);margin-bottom:5px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0}
+.row label{font-size:12px}
+.row output{font:11px Consolas,monospace;color:var(--teal);min-width:46px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;margin:1px 0 4px}
+.seg4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.seg4 button{padding:5px 2px;font-size:11px;text-align:center}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;margin-top:6px}
+.checks label{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}
+.checks input{accent-color:var(--accent);cursor:pointer}
+.actions{display:flex;gap:6px;margin-top:10px}
+.actions button{flex:1;font-size:12px;padding:6px 8px}
+[hidden]{display:none!important}
+@media(max-width:900px){
+  #topBar{top:6px;left:6px;right:6px}#bottomBar{bottom:6px;left:6px;right:6px}
+  button,select{padding:4px 7px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<canvas id="glCanvas" aria-label="Tiles Mother 10F 全场景质感与做旧训练室"></canvas>
+
+<div id="topBar" class="hud">
+  <div class="pill">
+    <select id="finishSel" aria-label="15 种瓷砖形制"></select>
+  </div>
+  <div class="pill" id="modeGroup">
+    <button data-mode="0" class="on">残水积水</button>
+    <button data-mode="1">满水物理</button>
+    <button data-mode="2">干池验砖</button>
+    <button data-mode="3">管路透视</button>
+    <button id="btnWave" hidden>扰动水面</button>
+  </div>
+  <div class="pill push">
+    <button id="btnWalk">人视漫游</button>
+    <button id="btnDrawer">破裂与做旧参数</button>
+  </div>
+</div>
+
+<aside id="drawer" aria-label="破裂与做旧参数">
+  <header>
+    <h3>破裂 · 锈蚀 · 光影参数</h3>
+    <button id="btnCloseDrawer" style="padding:2px 8px">×</button>
+  </header>
+
+  <div class="secLabel">一键做旧预设</div>
+  <div class="seg4">
+    <button data-aging="0">全新出厂</button>
+    <button data-aging="1">微旧水润</button>
+    <button data-aging="2" class="on">荒废旧池</button>
+    <button data-aging="3">重度崩裂</button>
+  </div>
+
+  <div class="sec">
+    <div class="secLabel">8 层物理破裂与做旧控制</div>
+    <div class="row"><label for="rngMiss">斜劈缺砖露基层 Missing</label><output id="valMiss"></output></div>
+    <input id="rngMiss" type="range" min="0" max="1" step="0.02" value="0.42">
+
+    <div class="row"><label for="rngSpall">釉层起皮露素胎 Spalling</label><output id="valSpall"></output></div>
+    <input id="rngSpall" type="range" min="0" max="1" step="0.02" value="0.50">
+
+    <div class="row"><label for="rngCraze">蛛网冰裂与跨砖裂 Cracks</label><output id="valCraze"></output></div>
+    <input id="rngCraze" type="range" min="0" max="1" step="0.02" value="0.65">
+
+    <div class="row"><label for="rngRust">四层铁锈与灰缝横渗 Rust</label><output id="valRust"></output></div>
+    <input id="rngRust" type="range" min="0" max="1" step="0.02" value="0.64">
+
+    <div class="row"><label for="rngScale">蒸发边界返碱盐霜 Salt</label><output id="valScale"></output></div>
+    <input id="rngScale" type="range" min="0" max="1" step="0.02" value="0.62">
+
+    <div class="row"><label for="rngAlgae">水线青苔生物膜 Biofilm</label><output id="valAlgae"></output></div>
+    <input id="rngAlgae" type="range" min="0" max="1" step="0.02" value="0.62">
+
+    <div class="row"><label for="rngWet">干润积水与雨涟漪 Wetness</label><output id="valWet"></output></div>
+    <input id="rngWet" type="range" min="0" max="1" step="0.02" value="0.76">
+
+    <div class="row"><label for="rngGlaze">窑变釉面造波 Glaze Wave</label><output id="valGlaze"></output></div>
+    <input id="rngGlaze" type="range" min="0" max="2" step="0.05" value="1.15">
+  </div>
+
+  <div class="sec">
+    <div class="row"><label for="rngExp">曝光 Exposure</label><output id="valExp"></output></div>
+    <input id="rngExp" type="range" min="-1.5" max="1.5" step="0.05" value="0.15">
+
+    <div class="checks">
+      <label><input id="chkBounced" type="checkbox" checked>反弹光 (G)</label>
+      <label><input id="chkShafts" type="checkbox" checked>体积光/水幕</label>
+      <label><input id="chkRefl" type="checkbox" checked>环境反射</label>
+      <label><input id="chkFlash" type="checkbox">手电筒 (F)</label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label for="selQuality">渲染倍率</label>
+      <select id="selQuality" style="padding:3px 7px">
+        <option value="0.75">性能 0.75×</option>
+        <option value="1.0" selected>原生 1.0×</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="btnStill">保存静帧 PNG</button>
+    <button id="btnReset">复位视角</button>
+  </div>
+</aside>
+
+<div id="bottomBar" class="hud">
+  <div class="pill camRow">
+    <button data-world="ormes" class="on">奥尔姆主池</button>
+    <button data-world="diner">夜场餐吧</button>
+    <button data-world="space">太空观景台</button>
+    <button data-world="hammam">蒸汽浴拱龛</button>
+    <button data-world="filtration">过滤机房</button>
+    <button data-world="iris">虹膜彩窗厅</button>
+    <button data-world="deluge">暴雨破口</button>
+    <button data-world="douches">淋浴间釉砖</button>
+    <button data-world="specimen">破裂锈蚀解剖</button>
+  </div>
+  <div class="hint">
+    <span id="hintBar">左键旋转 · Shift 平移 · 滚轮推拉 · F 手电 · G 反弹光</span>
+    <b id="statusText">加载中…</b>
+    <span id="resInfo"></span>
+  </div>
+</div>
+
+<script type="module">
+// Tiles Mother 10F — Complete Tile Typology & Multi-World Physical Aging Core
+// Pure function + variables + wave/glaze/bond/fracture/rust rules (zero external textures).
+// Bond types:
+// 0=running, 1=stacked, 2=cabochon, 3=diamondRelief, 4=bandedService, 5=checkerboard, 6=orbitalSlate, 7=diagonalTerrazzo
+const TILE_FINISHES = [
+  {
+    id: 'ormesTeal', code: 0, bond: 0,
+    name: '奥尔姆主池 · 釉面青绿砖 (错缝)',
+    face: [150, 75], joint: 3.0,
+    low: [0.062, 0.210, 0.200], high: [0.165, 0.392, 0.352],
+    grout: [0.18, 0.205, 0.195], accent: [0.10, 0.29, 0.26],
+    porosity: 0.14, roughness: 0.28, clearcoat: 0.90, coatRough: 0.10,
+    glazeWave: 1.05, tilt: 0.011, seed: 103
+  },
+  {
+    id: 'dinerChecker', code: 1, bond: 5,
+    name: '夜场餐吧 · 黑白棋盘格砖 (破损剥落)',
+    face: [300, 300], joint: 2.2,
+    low: [0.025, 0.028, 0.032], high: [0.76, 0.73, 0.66],
+    grout: [0.14, 0.14, 0.13], accent: [0.04, 0.04, 0.045],
+    porosity: 0.16, roughness: 0.24, clearcoat: 0.84, coatRough: 0.12,
+    glazeWave: 0.45, tilt: 0.008, seed: 149
+  },
+  {
+    id: 'spaceSlate', code: 2, bond: 6,
+    name: '太空观景台 · 深蓝黑镜面石砖',
+    face: [520, 520], joint: 2.0,
+    low: [0.008, 0.018, 0.032], high: [0.018, 0.036, 0.058],
+    grout: [0.05, 0.07, 0.09], accent: [0.78, 0.63, 0.28],
+    porosity: 0.06, roughness: 0.09, clearcoat: 0.99, coatRough: 0.045,
+    glazeWave: 0.18, tilt: 0.003, seed: 193
+  },
+  {
+    id: 'douchesDeep', code: 3, bond: 1,
+    name: '淋浴间 · 深青绿窑波釉砖',
+    face: [120, 60], joint: 2.5,
+    low: [0.016, 0.132, 0.128], high: [0.048, 0.242, 0.225],
+    grout: [0.115, 0.138, 0.132], accent: [0.02, 0.16, 0.15],
+    porosity: 0.08, roughness: 0.20, clearcoat: 0.96, coatRough: 0.075,
+    glazeWave: 1.35, tilt: 0.012, seed: 211
+  },
+  {
+    id: 'hammamMosaic', code: 4, bond: 1,
+    name: '土耳其浴 · 石油青 1 英寸马赛克',
+    face: [26, 26], joint: 2.2,
+    low: [0.018, 0.145, 0.185], high: [0.075, 0.345, 0.355],
+    grout: [0.14, 0.175, 0.18], accent: [0.68, 0.54, 0.24],
+    porosity: 0.08, roughness: 0.18, clearcoat: 0.98, coatRough: 0.07,
+    glazeWave: 1.45, tilt: 0.020, seed: 307
+  },
+  {
+    id: 'hammamDiamond', code: 5, bond: 3,
+    name: '土耳其浴 · 45°菱格鎏金浮雕砖',
+    face: [160, 160], joint: 3.0,
+    low: [0.032, 0.215, 0.200], high: [0.095, 0.365, 0.320],
+    grout: [0.18, 0.20, 0.18], accent: [0.74, 0.59, 0.27],
+    porosity: 0.12, roughness: 0.24, clearcoat: 0.92, coatRough: 0.09,
+    glazeWave: 0.95, tilt: 0.010, seed: 359
+  },
+  {
+    id: 'filtrationBand', code: 6, bond: 4,
+    name: '过滤机房 · 青白双色工装砖',
+    face: [150, 150], joint: 3.2,
+    low: [0.56, 0.60, 0.57], high: [0.72, 0.75, 0.70],
+    grout: [0.22, 0.23, 0.22], accent: [0.13, 0.35, 0.33],
+    porosity: 0.26, roughness: 0.42, clearcoat: 0.58, coatRough: 0.18,
+    glazeWave: 0.65, tilt: 0.009, seed: 401
+  },
+  {
+    id: 'irisCabochon', code: 7, bond: 2,
+    name: '虹膜厅 · 卡博雄大理石菱角拼',
+    face: [400, 400], joint: 2.6,
+    low: [0.58, 0.59, 0.55], high: [0.76, 0.75, 0.69],
+    grout: [0.26, 0.27, 0.25], accent: [0.035, 0.115, 0.105],
+    porosity: 0.32, roughness: 0.32, clearcoat: 0.68, coatRough: 0.14,
+    glazeWave: 0.35, tilt: 0.005, seed: 463
+  },
+  {
+    id: 'irisTravertine', code: 8, bond: 0,
+    name: '虹膜厅 · 米白微孔洞石错缝砖',
+    face: [420, 210], joint: 3.5,
+    low: [0.54, 0.50, 0.41], high: [0.72, 0.66, 0.55],
+    grout: [0.30, 0.28, 0.24], accent: [0.44, 0.40, 0.33],
+    porosity: 0.72, roughness: 0.66, clearcoat: 0.12, coatRough: 0.34,
+    glazeWave: 0.30, tilt: 0.006, seed: 521
+  },
+  {
+    id: 'delugeTerrazzo', code: 9, bond: 7,
+    name: '暴雨破口 · 45°斜铺斑点水磨石',
+    face: [350, 350], joint: 3.0,
+    low: [0.44, 0.42, 0.37], high: [0.62, 0.58, 0.51],
+    grout: [0.16, 0.17, 0.17], accent: [0.10, 0.14, 0.18],
+    porosity: 0.45, roughness: 0.40, clearcoat: 0.52, coatRough: 0.18,
+    glazeWave: 0.40, tilt: 0.007, seed: 571
+  },
+  {
+    id: 'mareesMosaic', code: 10, bond: 1,
+    name: '潮汐露台 · 2cm 蛛网裂白马赛克',
+    face: [24, 24], joint: 2.0,
+    low: [0.62, 0.61, 0.56], high: [0.80, 0.78, 0.72],
+    grout: [0.18, 0.19, 0.18], accent: [0.16, 0.18, 0.20],
+    porosity: 0.22, roughness: 0.36, clearcoat: 0.70, coatRough: 0.15,
+    glazeWave: 0.70, tilt: 0.015, seed: 607
+  },
+  {
+    id: 'bassin2Lane', code: 11, bond: 1,
+    name: '二号池 · 哑光防滑蓝白泳道砖',
+    face: [50, 50], joint: 2.5,
+    low: [0.23, 0.58, 0.73], high: [0.45, 0.78, 0.88],
+    grout: [0.60, 0.67, 0.68], accent: [0.035, 0.16, 0.34],
+    porosity: 0.18, roughness: 0.44, clearcoat: 0.62, coatRough: 0.16,
+    glazeWave: 0.55, tilt: 0.008, seed: 613
+  },
+  {
+    id: 'hkArtus', code: 12, bond: 1,
+    name: 'K11 ARTUS · 巴厘石',
+    face: [100, 100], joint: 3.0,
+    low: [0.097, 0.254, 0.229], high: [0.385, 0.595, 0.468],
+    grout: [0.31, 0.39, 0.35], accent: [0.18, 0.36, 0.30],
+    porosity: 0.62, roughness: 0.58, clearcoat: 0.22, coatRough: 0.28,
+    glazeWave: 0.45, tilt: 0.008, seed: 117
+  },
+  {
+    id: 'hkRoyalGarden', code: 13, bond: 1,
+    name: '帝苑 · 天蓝细拼马赛克',
+    face: [25, 25], joint: 2.0,
+    low: [0.095, 0.395, 0.640], high: [0.490, 0.745, 0.875],
+    grout: [0.58, 0.65, 0.67], accent: [0.22, 0.56, 0.78],
+    porosity: 0.10, roughness: 0.24, clearcoat: 0.92, coatRough: 0.09,
+    glazeWave: 0.75, tilt: 0.014, seed: 257
+  },
+  {
+    id: 'hkRegent', code: 14, bond: 1,
+    name: '丽晶 · 蓝绿混拼马赛克',
+    face: [28, 28], joint: 2.2,
+    low: [0.045, 0.270, 0.520], high: [0.115, 0.745, 0.715],
+    grout: [0.54, 0.60, 0.59], accent: [0.08, 0.48, 0.62],
+    porosity: 0.10, roughness: 0.22, clearcoat: 0.94, coatRough: 0.08,
+    glazeWave: 0.70, tilt: 0.015, seed: 331
+  }
+];
+const AGING_PRESETS = [
+  { id: 'new',        name: '全新出厂', wet: 0.10, missing: 0.00, spall: 0.00, crazing: 0.00, scale: 0.00, rust: 0.00, algae: 0.00, glazeWave: 0.85 },
+  { id: 'mild',       name: '微旧水润', wet: 0.55, missing: 0.10, spall: 0.18, crazing: 0.34, scale: 0.26, rust: 0.22, algae: 0.24, glazeWave: 1.05 },
+  { id: 'ormes',      name: '荒废旧池', wet: 0.76, missing: 0.42, spall: 0.50, crazing: 0.65, scale: 0.62, rust: 0.64, algae: 0.62, glazeWave: 1.15 },
+  { id: 'filtration', name: '重度崩裂', wet: 0.88, missing: 0.78, spall: 0.82, crazing: 0.88, scale: 0.90, rust: 0.96, algae: 0.80, glazeWave: 1.25 }
+];
+const WORLDS = [
+  { id: 'ormes',      name: '奥尔姆主池',   sub: 'Piscine des Ormes · 黄金荒废泳池', defaultFinish: 0, defaultAging: 2, light: 0, mode: 0 },
+  { id: 'diner',      name: '夜场餐吧',     sub: 'La Nocturne · 破损棋盘砖与霓虹',   defaultFinish: 1, defaultAging: 3, light: 4, mode: 0 },
+  { id: 'space',      name: '太空观景台',   sub: 'L’Apesanteur · 轨道暗镜石砖',     defaultFinish: 2, defaultAging: 1, light: 5, mode: 0 },
+  { id: 'hammam',     name: '蒸汽浴拱龛',   sub: 'Le Hammam · 扇纹拱与菱格浮雕',    defaultFinish: 4, defaultAging: 2, light: 6, mode: 0 },
+  { id: 'filtration', name: '过滤机房',     sub: 'Filtration · 重度四层铁锈流挂',    defaultFinish: 6, defaultAging: 3, light: 7, mode: 0 },
+  { id: 'iris',       name: '虹膜彩窗厅',   sub: 'Bassin des Iris · 彩窗与卡博雄',   defaultFinish: 7, defaultAging: 1, light: 3, mode: 1 },
+  { id: 'deluge',     name: '暴雨与破口',   sub: 'Le Déluge · 暴雨裂口与盐霜倒悬',   defaultFinish: 9, defaultAging: 3, light: 8, mode: 0 },
+  { id: 'douches',    name: '淋浴间釉砖',   sub: 'Les Douches · 深青绿窑波与长虹玻', defaultFinish: 3, defaultAging: 2, light: 0, mode: 0 },
+  { id: 'specimen',   name: '破裂锈蚀解剖', sub: 'Specimen Lab · 单砖裂口与四层锈',  defaultFinish: 0, defaultAging: 3, light: 0, mode: 0 }
+];
+
+const fract = x => x - Math.floor(x);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+
+function tileHash(x, y, seed) {
+  let h = fract((x * 127 + y * 313 + seed * 73) / 4093);
+  h = fract(h * (h + 17.37));
+  return fract(h * (h + 23.19));
+}
+function evaluateTile(finishIndex, u, v, aging = AGING_PRESETS[2]) {
+  const s = TILE_FINISHES[finishIndex] || TILE_FINISHES[0];
+  const pitchU = (s.face[0] + s.joint) / 1000;
+  const pitchV = (s.face[1] + s.joint) / 1000;
+  const halfGap = s.joint / 2000;
+  const row = Math.floor(v / pitchV);
+  const uShift = s.bond === 0 ? (row & 1) * 0.5 * pitchU : 0;
+  const au = (u + uShift) / pitchU, av = v / pitchV;
+  const iu = Math.floor(au), iv = Math.floor(av);
+  const fu = fract(au) - 0.5, fv = fract(av) - 0.5;
+  const d = Math.min((0.5 - Math.abs(fu)) * pitchU, (0.5 - Math.abs(fv)) * pitchV) - halfGap;
+  const isJoint = d < 0;
+  const h = tileHash(iu, iv, s.seed);
+  const isCheckerDark = s.bond === 5 && (((iu + iv) & 1) === 0);
+  const base = isJoint ? s.grout.slice() : isCheckerDark ? s.low.slice() : s.low.map((c, i) => c + (s.high[i] - c) * h);
+  const absorb = clamp((aging.wet || 0) * 1.9, 0, 1);
+  const por = isJoint ? 0.90 : s.porosity;
+  const color = base.map(c => Math.pow(Math.max(0.001, c), 1.0 + 0.52 * por * absorb));
+  return { id: s.id, bond: s.bond, ij: [iu, iv], edgeDistance: d, joint: isJoint, color };
+}
+
+// Tiles Mother 10F — Modular 9-World Architectural Geometry Builder
+// Each world builds its own authentic 3D architecture, fixtures, broken shards, and light shafts in metres (Y-up).
+// Material tags (vMat):
+// 1=Primary Floor Tile, 2=Primary Wall Tile, 3=Stone Coping/Marble Slab, 4=Overflow Grate,
+// 5=Secondary Deck/Floor, 6=Dark Recess/Bitumen/Trim, 7=Aged Brass/Chrome/Steel, 8=White Ceramic/Nozzle/Globe,
+// 9=Blue Pipe, 10=Copper/Red Valve, 11=Physical Water Grid, 12=Dado/Mosaic Tile, 13=Aged Plaster/Concrete,
+// 14=Rusted Iron/Mullions/Rebar, 15=Sky/Window/StainedGlass, 16=Cream 1" Mosaic, 17=Frosted Fluted Glass,
+// 18=Bunting/Crimson Velvet/Vinyl, 19=45° Diamond Relief Tile, 20=Radial Fan Arch Tile,
+// 21=Specimen Wall, 22=Space Earth/Starfield Dome, 23=Neon Pink/Red Tube, 24=Neon Cyan Tube,
+// 25=Warm Lamp/Sconce Glow, 26=Shattered Glass Shard, 27=Broken Tile/Rubble Shard, 28=Transparent Space Floor Glass
+function buildWorldGeometry(worldId) {
+  const Y = [0, 1, 0], X = [1, 0, 0], Z = [0, 0, 1], pi = Math.PI;
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+  const data = [];
+  const ranges = {};
+  const shafts = [];
+  let start = 0;
+
+  function end(name) { ranges[name] = [start, data.length / 7 - start]; start = data.length / 7; }
+  function vert(p, n, m) { data.push(p[0], p[1], p[2], n[0], n[1], n[2], m); }
+  function tri(a, b, c, m, n) {
+    const nn = n || unit(cross(sub(b, a), sub(c, a)));
+    vert(a, nn, m); vert(b, nn, m); vert(c, nn, m);
+  }
+  function quad(a, b, c, d, m, n) {
+    const nn = n || unit(cross(sub(b, a), sub(d, a)));
+    vert(a, nn, m); vert(b, nn, m); vert(c, nn, m);
+    vert(a, nn, m); vert(c, nn, m); vert(d, nn, m);
+  }
+  function B(x, y, z, w, h, d, m) {
+    const o = [x, y, z], u = [X, Y, Z], s = [w, h, d];
+    for (let i = 0; i < 3; i++) for (const k of [-1, 1]) {
+      const a = (i + 1) % 3, b = (i + 2) % 3;
+      const pt = (l, r) => add(add(add(o, mul(u[i], k * s[i] * 0.5)), mul(u[a], l * s[a] * 0.5)), mul(u[b], r * s[b] * 0.5));
+      const n = mul(u[i], k);
+      if (k > 0) quad(pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1), m, n);
+      else quad(pt(-1, -1), pt(-1, 1), pt(1, 1), pt(1, -1), m, n);
+    }
+  }
+  function pipe(path, r, m, axis = Z, cap = true, steps = 16) {
+    let prev;
+    path.forEach((p, i) => {
+      const dir = unit(sub(path[Math.min(i + 1, path.length - 1)], path[Math.max(i - 1, 0)]));
+      let ax = axis;
+      if (Math.abs(dir[0] * ax[0] + dir[1] * ax[1] + dir[2] * ax[2]) > 0.96) ax = Math.abs(dir[1]) < 0.9 ? Y : X;
+      const b = unit(cross(dir, ax)), a = cross(b, dir), row = [];
+      for (let j = 0; j <= steps; j++) {
+        const t = j * 2 * pi / steps;
+        const n = add(mul(a, Math.cos(t)), mul(b, Math.sin(t)));
+        const v = add(p, mul(n, r));
+        row.push([v, n]);
+        if (j && prev) {
+          vert(prev[j - 1][0], prev[j - 1][1], m); vert(row[j - 1][0], row[j - 1][1], m); vert(row[j][0], row[j][1], m);
+          vert(prev[j - 1][0], prev[j - 1][1], m); vert(row[j][0], row[j][1], m); vert(prev[j][0], prev[j][1], m);
+        }
+        if (cap && j && (i === 0 || i === path.length - 1)) {
+          const dn = mul(dir, i ? 1 : -1);
+          if (i) { vert(p, dn, m); vert(row[j - 1][0], dn, m); vert(v, dn, m); }
+          else { vert(p, dn, m); vert(v, dn, m); vert(row[j - 1][0], dn, m); }
+        }
+      }
+      prev = row;
+    });
+  }
+  const tube = (a, b, r, m, cap = true, steps = 14) =>
+    pipe([a, b], r, m, Math.abs(a[2] - b[2]) > 1e-6 ? X : Z, cap, steps);
+
+  function ring(p, axis, r, inner, h, m) {
+    const a = axis === Y ? X : Y, b = cross(axis, a);
+    const point = (i, s, t) => add(add(add(p, mul(axis, t)), mul(a, s * Math.cos(i * pi / 16))), mul(b, s * Math.sin(i * pi / 16)));
+    for (let i = 0; i < 32; i++) {
+      quad(point(i, r, 0), point(i, inner, 0), point(i + 1, inner, 0), point(i + 1, r, 0), m, mul(axis, -1));
+      quad(point(i, r, h), point(i + 1, r, h), point(i + 1, inner, h), point(i, inner, h), m, axis);
+      quad(point(i, r, 0), point(i + 1, r, 0), point(i + 1, r, h), point(i, r, h), m);
+      quad(point(i, inner, 0), point(i, inner, h), point(i + 1, inner, h), point(i + 1, inner, 0), m);
+    }
+  }
+  function addShaft(origin, dir, halfW, length, intensity) {
+    const d = unit(dir), right = unit(cross(d, Y)), upB = unit(cross(right, d));
+    const tip = add(origin, mul(d, length));
+    for (const [axis, wS] of [[right, halfW], [upB, halfW * 0.85]]) {
+      const p0 = sub(origin, mul(axis, wS)), p1 = add(origin, mul(axis, wS));
+      const p2 = add(tip, mul(axis, wS * 1.65)), p3 = sub(tip, mul(axis, wS * 1.65));
+      const n = unit(cross(sub(p1, p0), sub(p3, p0)));
+      const pv = (p, u, v) => shafts.push(p[0], p[1], p[2], n[0], n[1], n[2], u, v, intensity);
+      pv(p0, 0, 0); pv(p1, 1, 0); pv(p2, 1, 1); pv(p0, 0, 0); pv(p2, 1, 1); pv(p3, 0, 1);
+      pv(p0, 0, 0); pv(p2, 1, 1); pv(p1, 1, 0); pv(p0, 0, 0); pv(p3, 0, 1); pv(p2, 1, 1);
+    }
+  }
+  // Deterministic scattered 3D broken tile shards & mortar debris!
+  function scatterShards(cx, y, cz, rx, rz, count, seed, mat = 27) {
+    let s = seed;
+    const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    for (let i = 0; i < count; i++) {
+      const x = cx + (rnd() * 2 - 1) * rx;
+      const z = cz + (rnd() * 2 - 1) * rz;
+      const sz = 0.03 + rnd() * 0.09;
+      const th = 0.008 + rnd() * 0.014;
+      const ang = rnd() * pi * 2;
+      const c0 = Math.cos(ang), s0 = Math.sin(ang);
+      const p0 = [x, y + th, z];
+      const p1 = [x + c0 * sz, y + th * 0.6, z + s0 * sz];
+      const p2 = [x - s0 * sz * 0.75, y + th * 0.8, z + c0 * sz * 0.85];
+      tri(p0, p2, p1, mat, Y);
+      // Slight angled side edge
+      quad(p0, p1, [p1[0], y, p1[2]], [p0[0], y, p0[2]], 6);
+    }
+  }
+
+  // =========================================================================
+  // WORLD 1: LA NOCTURNE · LE DINER (Checkered Broken Floor + Neon + Wet Night)
+  // =========================================================================
+  if (worldId === 'diner') {
+    // Main diner floor (x in [-7, 7], z in [-3.4, 3.4], y = 0) -> m=1 (Checkered tile with heavy delamination!)
+    B(0, -0.08, 0, 14.0, 0.16, 6.8, 1);
+    // Exterior flooded pool terrace visible outside right windows (z in [3.4..12.0])
+    B(0, -0.10, 7.8, 18.0, 0.16, 8.8, 5);
+    // Exterior dark concrete bridge/diving arch outside window in moonlight
+    B(1.5, 2.2, 9.6, 1.2, 4.4, 1.2, 13);
+    B(5.2, 2.2, 9.6, 1.2, 4.4, 1.2, 13);
+    B(3.35, 4.1, 9.6, 5.2, 0.85, 1.1, 13);
+    // Scattered broken tile shards & rubble across the delaminated diner floor!
+    scatterShards(-0.8, 0.002, -0.3, 4.8, 2.4, 95, 411, 27);
+    end('shell');
+
+    // Left Diner Bar Counter, Red Vinyl Booths, Stools & Chrome-Rimmed Tables
+    // Long wooden bar apron & Formica countertop along z = -2.4
+    B(-0.5, 0.52, -2.35, 11.5, 1.04, 0.65, 13);
+    B(-0.5, 1.06, -2.28, 11.7, 0.06, 0.82, 3);
+    // Ribbed brushed chrome bar trim + glowing crimson under-bar neon strip!
+    B(-0.5, 1.06, -1.86, 11.7, 0.045, 0.03, 7);
+    tube([-6.2, 0.96, -1.94], [5.2, 0.96, -1.94], 0.022, 23); // Crimson-pink neon under-bar!
+    // Back bar wall (z = -3.4) with dark wainscoting & stained plaster
+    quad([-7, 0, -3.4], [7, 0, -3.4], [7, 1.45, -3.4], [-7, 1.45, -3.4], 12, [0, 0, 1]);
+    quad([-7, 1.45, -3.4], [7, 1.45, -3.4], [7, 3.65, -3.4], [-7, 3.65, -3.4], 13, [0, 0, 1]);
+    // Far end wall (x = +7)
+    quad([7, 0, -3.4], [7, 0, 3.4], [7, 3.65, 3.4], [7, 3.65, -3.4], 13, [-1, 0, 0]);
+    quad([-7, 0, 3.4], [-7, 0, -3.4], [-7, 3.65, -3.4], [-7, 3.65, 3.4], 13, [1, 0, 0]);
+    // Bar stools (crimson vinyl seats + chrome pedestals)
+    for (let i = 0; i < 7; i++) {
+      const sx = -4.6 + i * 1.45;
+      tube([sx, 0, -1.38], [sx, 0.72, -1.38], 0.032, 7);
+      ring([sx, 0.01, -1.38], Y, 0.18, 0.02, 0.02, 7);
+      ring([sx, 0.72, -1.38], Y, 0.19, 0.01, 0.09, 18); // Crimson stool top
+    }
+    // Foreground Diner Table (chrome banded Formica tabletop + crimson booths)
+    for (const tx of [-3.4, -0.4, 2.8]) {
+      B(tx, 0.76, 1.55, 1.25, 0.055, 0.88, 3);
+      B(tx, 0.76, 1.55, 1.29, 0.042, 0.92, 7); // Chrome edge band
+      tube([tx, 0, 1.55], [tx, 0.74, 1.55], 0.045, 7);
+      B(tx, 0.02, 1.55, 0.55, 0.04, 0.55, 7);
+      // Crimson ribbed booths flanking foreground table
+      B(tx - 0.92, 0.52, 1.55, 0.56, 1.04, 0.92, 18);
+      B(tx + 0.92, 0.52, 1.55, 0.56, 1.04, 0.92, 18);
+    }
+    // Right Floor-to-Ceiling Steel Window Wall (z = +3.35) with jagged broken glass shards in sills!
+    B(0, 0.32, 3.35, 14.0, 0.64, 0.22, 13);
+    B(0, 3.45, 3.35, 14.0, 0.38, 0.24, 13);
+    for (let x = -6.5; x <= 6.5; x += 2.15) {
+      B(x, 1.90, 3.35, 0.09, 2.72, 0.14, 14);
+      // Jagged broken glass shard triangles sticking up from lower window sill
+      tri([x + 0.12, 0.64, 3.35], [x + 0.85, 0.64, 3.35], [x + 0.25, 1.18, 3.35], 26, [0, 0, -1]);
+      tri([x + 1.35, 0.64, 3.35], [x + 2.02, 0.64, 3.35], [x + 1.88, 1.04, 3.35], 26, [0, 0, -1]);
+    }
+    // Glowing Neon Sign outside window ("CAFÉ" magenta-pink + cyan crescent tube!)
+    tube([0.2, 2.65, 3.65], [1.9, 2.65, 3.65], 0.032, 23);
+    tube([0.2, 2.38, 3.65], [1.4, 2.38, 3.65], 0.028, 23);
+    tube([2.3, 2.52, 3.65], [3.5, 2.52, 3.65], 0.028, 24); // Cyan neon accent!
+    tube([-5.8, 3.20, 3.65], [5.8, 3.20, 3.65], 0.024, 24); // Cyan cornice strip
+    // Warm frosted glass pendant bulbs hanging from stained plaster ceiling (y = 3.65)
+    for (const px of [-3.5, -0.5, 2.5, 5.2]) {
+      tube([px, 3.65, -0.65], [px, 2.55, -0.65], 0.012, 7);
+      ring([px, 2.42, -0.65], Y, 0.26, 0.06, 0.14, 25); // Glowing warm dome shade!
+    }
+    // Water-stained ceiling with structural tear cavities exposing dark parallel timber lath strips!
+    quad([-7, 3.65, -3.4], [7, 3.65, -3.4], [7, 3.65, 3.4], [-7, 3.65, 3.4], 13, [0, -1, 0]);
+    for (const [hx, hz] of [[-2.6, 0.4], [1.4, -0.3]]) {
+      B(hx, 3.63, hz, 1.55, 0.05, 0.85, 6); // Dark ceiling tear cavity
+      for (let i = -3; i <= 3; i++) B(hx, 3.61, hz + i * 0.11, 1.45, 0.03, 0.05, 14); // Exposed lath strips
+    }
+    // Night twilight sky backdrop beyond exterior pool
+    quad([-14, -1, 14.5], [14, -1, 14.5], [14, 12, 14.5], [-14, 12, 14.5], 15, [0, 0, -1]);
+    end('hall');
+
+    // Exterior dark night pool water surface
+    for (let x = -8; x < 8; x += 0.4) for (let z = 3.6; z < 12.0; z += 0.4) {
+      quad([x, 0.02, z], [x, 0.02, z + 0.4], [x + 0.4, 0.02, z + 0.4], [x + 0.4, 0.02, z], 11, Y);
+    }
+    end('water');
+    return { vertices: new Float32Array(data), ranges, shafts: new Float32Array(shafts) };
+  }
+
+  // =========================================================================
+  // WORLD 2: L'APESANTEUR · LE BELVÉDÈRE (Orbital Art Deco Space Observatory!)
+  // =========================================================================
+  if (worldId === 'space') {
+    // Cantilevered dark mirror-slate platform (x in [-5.0..3.6], z in [-4.5..3.2], y = 0)
+    B(-0.7, -0.10, -0.65, 8.6, 0.20, 7.7, 1); // Mirror dark navy-slate tiles (m=1)
+    // Cream stone border strip along cantilevered edge + patinated verdigris brass trim!
+    B(3.42, 0.005, -0.65, 0.28, 0.015, 7.7, 3);
+    B(-0.7, 0.005, 3.02, 8.6, 0.015, 0.28, 3);
+    B(3.60, 0.015, -0.65, 0.08, 0.05, 7.75, 7);
+    B(-0.7, 0.015, 3.20, 8.65, 0.05, 0.08, 7);
+    // Transparent overhanging space-glass floor deck beyond the brass rail (revealing Earth & stars below!)
+    quad([3.65, -0.02, -4.5], [3.65, -0.02, 5.8], [7.2, -0.02, 5.8], [7.2, -0.02, -4.5], 28, Y);
+    quad([-5.0, -0.02, 3.25], [-5.0, -0.02, 5.8], [3.65, -0.02, 5.8], [3.65, -0.02, 3.25], 28, Y);
+    end('shell');
+
+    // Brass-and-cream compass rose medallion pedestal + White/Brass Equatorial Telescope at (0.6, 0, 0.2)
+    ring([0.6, 0.006, 0.2], Y, 1.32, 1.24, 0.012, 7);
+    ring([0.6, 0.005, 0.2], Y, 0.92, 0.86, 0.012, 3);
+    for (let i = 0; i < 8; i++) {
+      const ang = i * pi / 4;
+      const tip = [0.6 + Math.cos(ang) * 1.24, 0.007, 0.2 + Math.sin(ang) * 1.24];
+      const l = [0.6 + Math.cos(ang - 0.16) * 0.45, 0.007, 0.2 + Math.sin(ang - 0.16) * 0.45];
+      const r = [0.6 + Math.cos(ang + 0.16) * 0.45, 0.007, 0.2 + Math.sin(ang + 0.16) * 0.45];
+      tri(l, tip, r, i % 2 ? 3 : 7, Y);
+    }
+    // Telescope pedestal & equatorial mount
+    tube([0.6, 0.01, 0.2], [0.6, 0.92, 0.2], 0.20, 6);
+    ring([0.6, 0.01, 0.2], Y, 0.44, 0.18, 0.12, 7);
+    ring([0.6, 0.90, 0.2], Y, 0.24, 0.02, 0.08, 7);
+    // White enameled main telescope optical tube tilted up toward Earth/stars
+    tube([-0.15, 1.62, -0.35], [1.45, 0.98, 0.85], 0.115, 8, true, 20);
+    tube([1.35, 1.02, 0.78], [1.56, 0.93, 0.94], 0.132, 7, true, 20); // Brass dew shield
+    tube([-0.38, 1.72, -0.52], [-0.10, 1.60, -0.30], 0.052, 7, true, 16); // Eyepiece
+    tube([0.12, 1.70, -0.10], [1.02, 1.34, 0.56], 0.038, 7, true, 12); // Brass finder scope
+
+    // Left Cognac Leather & Tubular Steel Chaise Longue at (-2.8, 0, 1.2)
+    B(-2.8, 0.42, 1.15, 1.55, 0.14, 0.68, 10);
+    B(-3.45, 0.78, 1.15, 0.35, 0.62, 0.68, 10);
+    for (const sz of [0.82, 1.48]) {
+      tube([-3.55, 0.02, sz], [-2.05, 0.02, sz], 0.022, 7);
+      tube([-3.45, 0.02, sz], [-3.45, 0.52, sz], 0.022, 7);
+      tube([-2.15, 0.02, sz], [-2.15, 0.42, sz], 0.022, 7);
+    }
+
+    // Back Art Deco Mahogany & Deep-Teal Wall (x = -5.0) + Warm Sconce Lights
+    quad([-5.0, 0, 3.2], [-5.0, 0, -4.5], [-5.0, 5.2, -4.5], [-5.0, 5.2, 3.2], 12, [1, 0, 0]);
+    for (const sz of [-2.8, 0.0, 2.2]) {
+      B(-4.95, 2.6, sz, 0.06, 5.2, 0.08, 7);
+      B(-4.88, 2.15, sz, 0.14, 0.42, 0.14, 25); // Glowing fluted wall sconce!
+    }
+
+    // Sweeping Curved Bronze Conservatory Ribs + Double Brass Safety Rail + Glowing Globe Lamps!
+    const archPts = [];
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const y = t < 0.6 ? t / 0.6 * 3.8 : 3.8 + Math.sin((t - 0.6) / 0.4 * pi * 0.5) * 2.1;
+      const z = t < 0.6 ? 3.2 : 3.2 - (1 - Math.cos((t - 0.6) / 0.4 * pi * 0.5)) * 4.5;
+      archPts.push([0, y, z]);
+    }
+    for (const rx of [-4.6, -2.2, 0.2, 2.6, 3.6]) {
+      pipe(archPts.map(p => [rx, p[1], p[2]]), 0.065, 7, X, false, 10);
+      // Glowing warm globe lamp on stanchion at railing height!
+      ring([rx, 1.15, 3.12], Y, 0.11, 0.01, 0.14, 25);
+    }
+    // Horizontal brass guardrails along open space drop-off
+    for (const ry of [0.55, 1.05]) {
+      tube([-4.8, ry, 3.16], [3.56, ry, 3.16], 0.022, 7);
+      tube([3.56, ry, -4.4], [3.56, ry, 3.16], 0.022, 7);
+    }
+    // Massive Enclosing Orbital Earth & Starfield Sky Dome (m = 22)!
+    const R = 36.0, segU = 24, segV = 14;
+    for (let iv = 0; iv < segV; iv++) {
+      const v0 = -pi * 0.48 + (iv / segV) * pi * 0.96;
+      const v1 = -pi * 0.48 + ((iv + 1) / segV) * pi * 0.96;
+      for (let iu = 0; iu < segU; iu++) {
+        const u0 = (iu / segU) * 2 * pi, u1 = ((iu + 1) / segU) * 2 * pi;
+        const pt = (u, v) => [Math.cos(v) * Math.cos(u) * R, Math.sin(v) * R, Math.cos(v) * Math.sin(u) * R];
+        // Inward facing sphere
+        quad(pt(u0, v0), pt(u0, v1), pt(u1, v1), pt(u1, v0), 22);
+      }
+    }
+    end('hall');
+    return { vertices: new Float32Array(data), ranges, shafts: new Float32Array(shafts) };
+  }
+
+  // =========================================================================
+  // WORLD 3: FILTRATION (Industrial Plant Room — Heavy Layered Rust & Tanks!)
+  // =========================================================================
+  if (worldId === 'filtration') {
+    // Gridded wet quarry-tile floor (x in [-6..6], z in [-3.2..3.2], y=0) + central metal trench grate
+    B(0, -0.08, -1.75, 12.0, 0.16, 2.9, 5);
+    B(0, -0.08, 1.75, 12.0, 0.16, 2.9, 5);
+    B(0, -0.14, 0.0, 12.0, 0.12, 0.62, 6);
+    B(0, -0.02, 0.0, 12.0, 0.04, 0.56, 4); // Central metal floor grate!
+    scatterShards(0.0, 0.002, 0.2, 4.8, 2.2, 75, 709, 27);
+    end('shell');
+
+    // Left & Right Banded Teal/Cream Service Tile Dado Walls + Cracked Raw Concrete Above!
+    for (const s of [-1, 1]) {
+      const zW = s * 3.2;
+      if (s < 0) {
+        quad([-6, 0, zW], [6, 0, zW], [6, 2.15, zW], [-6, 2.15, zW], 2, [0, 0, 1]);
+        quad([-6, 2.15, zW], [6, 2.15, zW], [6, 4.6, zW], [-6, 4.6, zW], 13, [0, 0, 1]);
+      } else {
+        quad([6, 0, zW], [-6, 0, zW], [-6, 2.15, zW], [6, 2.15, zW], 2, [0, 0, -1]);
+        quad([6, 2.15, zW], [-6, 2.15, zW], [-6, 4.6, zW], [6, 4.6, zW], 13, [0, 0, -1]);
+      }
+    }
+    // Far end wall with high broken industrial window + concrete ceiling
+    quad([6, 0, -3.2], [6, 0, 3.2], [6, 2.15, 3.2], [6, 2.15, -3.2], 2, [-1, 0, 0]);
+    quad([6, 2.15, -3.2], [6, 2.15, 3.2], [6, 4.6, 3.2], [6, 4.6, -3.2], 13, [-1, 0, 0]);
+    B(5.94, 3.55, 0.0, 0.14, 1.30, 2.40, 15); // High cold skylight window
+    quad([-6, 4.6, -3.2], [6, 4.6, -3.2], [6, 4.6, 3.2], [-6, 4.6, 3.2], 13, [0, -1, 0]);
+
+    // Twin Vertical Pressure Filter Tanks (FILTRE N°1 & N°2) on concrete plinths!
+    for (const tx of [1.2, 3.8]) {
+      B(tx, 0.22, -1.85, 1.65, 0.44, 1.65, 13); // Damp concrete plinth
+      tube([tx, 0.44, -1.85], [tx, 3.35, -1.85], 0.68, 9, true, 22); // Blistered aqua steel tank
+      ring([tx, 3.32, -1.85], Y, 0.72, 0.02, 0.14, 14); // Corroded top dome flange
+      ring([tx, 1.85, -1.85], Y, 0.72, 0.66, 0.08, 14); // Mid corroded flange seam
+      // Horizontal manifold pipes + bolted flanges + red valve wheels
+      tube([tx, 2.45, -1.17], [tx, 2.45, -0.55], 0.10, 14);
+      tube([tx, 1.35, -1.17], [tx, 1.35, -0.55], 0.10, 14);
+      ring([tx, 2.45, -0.58], Z, 0.16, 0.11, 0.03, 10); // Red valve wheel!
+      ring([tx, 1.35, -0.58], Z, 0.16, 0.11, 0.03, 10);
+    }
+    // Overhead & Wall Stacked Corroded Pipe Manifolds + Wall Brackets (causal sources of rust drips!)
+    for (const py of [1.95, 1.55, 1.15]) {
+      tube([-5.5, py, 2.95], [5.6, py, 2.95], 0.068, 14);
+      for (const bx of [-3.6, -1.2, 1.2, 3.6]) {
+        B(bx, py, 3.12, 0.14, 0.18, 0.18, 14);
+        ring([bx, py, 2.86], Z, 0.11, 0.07, 0.04, 10);
+      }
+    }
+    // Warm caged industrial pump lamp over POMPE 1
+    B(-1.6, 3.85, -0.4, 0.24, 0.24, 0.24, 25);
+    B(2.4, 3.95, 0.6, 0.24, 0.24, 0.24, 25);
+    end('hall');
+
+    addShaft([5.8, 3.55, 0.0], [-0.82, -0.54, 0.15], 1.1, 8.5, 0.34);
+    return { vertices: new Float32Array(data), ranges, shafts: new Float32Array(shafts) };
+  }
+
+  // =========================================================================
+  // WORLD 4: SPECIMEN LAB (Close-Up Fracture, Spalling & 4-Strata Rust Anatomy!)
+  // =========================================================================
+  if (worldId === 'specimen') {
+    // Ground floor under specimen wall (with wet puddle + real scattered 3D broken tile shards!)
+    B(0, -0.08, 0, 8.0, 0.16, 6.0, 5);
+    scatterShards(0.75, 0.002, 0.55, 1.25, 0.55, 80, 919, 27);
+    end('shell');
+
+    // Main High-Resolution Specimen Tile Wall (x in [-2.2..2.2], y in [0..3.0], z = 0) -> m=21
+    B(0, 1.50, -0.08, 4.6, 3.05, 0.16, 21);
+    // Brass perimeter framing
+    B(0, 3.04, -0.02, 4.72, 0.08, 0.22, 7);
+    B(-2.34, 1.50, -0.02, 0.08, 3.12, 0.22, 7);
+    B(2.34, 1.50, -0.02, 0.08, 3.12, 0.22, 7);
+    // Corroded bolted steel pipe flange + red valve mounted on center-right (causal source of 4-strata rust drip!)
+    B(0.55, 2.38, 0.06, 0.28, 0.22, 0.12, 14);
+    ring([0.55, 2.38, 0.12], Z, 0.09, 0.045, 0.035, 14);
+    tube([0.55, 2.38, 0.14], [0.55, 2.38, 0.32], 0.040, 14);
+    ring([0.55, 2.38, 0.32], Z, 0.105, 0.075, 0.022, 10);
+    // Secondary brass escutcheon on center-left (verdigris + calcium drip)
+    ring([-0.45, 2.15, 0.01], Z, 0.07, 0.03, 0.03, 7);
+    tube([-0.45, 2.15, 0.02], [-0.45, 2.15, 0.18], 0.022, 7);
+    end('hall');
+    return { vertices: new Float32Array(data), ranges, shafts: new Float32Array(shafts) };
+  }
+
+  // =========================================================================
+  // WORLDS 5-9: GRAND POOL HALL ENSEMBLE (Ormes / Hammam / Iris / Deluge / Douches)
+  // Full 12x6m 09V pool + arched sunlit hall + Shower Niche + Hammam Fan Alcove + Deluge Breach/Inverted Wall Pool!
+  // =========================================================================
+  const returns = [-4, 0, 4], drains = [-1.2, 1.2], outletZ = -1.5;
+  for (const [x0, x1] of [[-6, -1.35], [-1.05, 1.05], [1.35, 6]]) B((x0 + x1) / 2, -0.105, 0, x1 - x0, 0.21, 6, 1);
+  for (const x of drains) for (const [a, b] of [[-3, -1.65], [-1.35, 3]]) B(x, -0.105, (a + b) / 2, 0.30, 0.21, b - a, 1);
+  for (const s of [-1, 1]) {
+    B(6.105 * s, 0.645, 0, 0.21, 1.71, 6.42, 2);
+    for (const [a, b] of [[-6, -4.09], [-3.91, -0.09], [0.09, 3.91], [4.09, 6]]) B((a + b) / 2, 0.645, s * 3.105, b - a, 1.71, 0.21, 2);
+    for (const x of returns) { B(x, 0.3, s * 3.105, 0.18, 1.02, 0.21, 2); B(x, 1.245, s * 3.105, 0.18, 0.51, 0.21, 2); }
+    for (const [v, l] of [[0, 12.6], [1, 6]]) {
+      const block = (d, w, y, h, m) => v ? B(s * (6 + d), y, 0, w, h, l, m) : B(0, y, s * (3 + d), l, h, w, m);
+      block(0.15, 0.30, 1.54, 0.08, 3); block(0.40, 0.20, 1.46, 0.12, 6); block(0.40, 0.20, 1.55, 0.06, 4);
+    }
+    tube([-6.02, 1.54, s * 3.01], [6.02, 1.54, s * 3.01], 0.042, 3, true, 10);
+    tube([s * 6.01, 1.54, -3.02], [s * 6.01, 1.54, 3.02], 0.042, 3, true, 10);
+    B(0, 1.49, s * 5.0, 19.0, 0.18, 3.0, 5);
+    B(s * 8.0, 1.49, 0, 3.0, 0.18, 7.0, 5);
+    for (const corner of [-1, 1]) B(6.40 * s, 1.49, corner * 3.40, 0.20, 0.18, 0.20, 5);
+  }
+  // Scattered real 3D broken tile shards on pool basin floor & deck edges in Ormes/Deluge!
+  if (worldId === 'ormes' || worldId === 'deluge') {
+    scatterShards(-2.2, 0.002, 0.8, 3.6, 1.8, 70, 313, 27);
+    scatterShards(2.5, 1.582, 4.1, 2.2, 0.7, 35, 517, 27);
+  }
+  end('shell');
+
+  for (const s of [-1, 1]) { B(0, 0.58, s * 6.44, 19.0, 1.64, 0.12, 13); B(9.44 * s, 0.58, 0, 0.12, 1.64, 12.76, 13); }
+  B(0, -0.245, 0, 19.0, 0.02, 13.0, 6);
+  end('fascia');
+
+  for (const s of [-1, 1]) for (const x of returns) {
+    const d = -s, P = z => [x, 0.90, s * (3 - z)];
+    B(x, 0.90, s * 3.013, 0.18, 0.18, 0.024, 8);
+    ring(P(0), [0, 0, d], 0.088, 0.052, 0.016, 8); ring(P(0.016), [0, 0, d], 0.053, 0.033, 0.008, 7);
+    tube(P(0.024), P(0.025), 0.033, 6); ring(P(0.025), [0, 0, d], 0.026, 0.016, 0.013, 8);
+  }
+  for (const x of drains) {
+    B(x, -0.045, outletZ, 0.30, 0.086, 0.30, 6);
+    for (const k of [-1, 1]) { B(x + 0.141 * k, 0.001, outletZ, 0.018, 0.009, 0.30, 7); B(x, 0.001, outletZ + 0.141 * k, 0.264, 0.009, 0.018, 7); }
+    for (let j = -10; j <= 10; j++) B(x + j * 0.0125, 0.001, outletZ, 0.006, 0.009, 0.264, 7);
+  }
+  end('fittings');
+
+  for (const side of [-1, 1]) {
+    const x = side * 4.55, z = side * 3;
+    for (const off of [-0.28, 0.28]) {
+      const path = [[x + off, 1.58, z + side * 0.21]];
+      for (let j = 0; j <= 20; j++) { const t = j * pi / 20; path.push([x + off, 2.06 + 0.33 * Math.sin(t), z + side * (0.33 * Math.cos(t) - 0.12)]); }
+      path.push([x + off, 0.42, z - side * 0.45]);
+      pipe(path, 0.025, 7, X, true, 12);
+      for (const [r, h] of [[0.088, 0.014], [0.047, 0.048]]) tube([x + off, 1.58, z + side * 0.21], [x + off, 1.58 + h, z + side * 0.21], r, 7, true, 14);
+      tube([x + off, 0.43, z - side * 0.45], [x + off, 0.43, z - side * 0.035], 0.022, 7, true, 10);
+      tube([x + off, 0.43, z - side * 0.04], [x + off, 0.43, z], 0.049, 6, true, 10);
+    }
+    for (let i = 0; i < 4; i++) {
+      const y = 0.55 + 0.28 * i, zz = z - side * 0.45;
+      B(x, y, zz, 0.56, 0.039, 0.14, 7);
+      for (let j = -2; j <= 2; j++) B(x, y + 0.021, zz + j * 0.024, 0.47, 0.005, 0.010, 6);
+    }
+  }
+  end('rails');
+
+  for (const s of [-1, 1]) {
+    const z = s * 3.64;
+    tube([-4, 0.51, z], [7.65, 0.51, z], 0.068, 9);
+    for (const x of returns) {
+      const path = [[x, 0.9, s * 3.02]];
+      for (let j = 0; j <= 10; j++) { const t = j * pi / 20; path.push([x, 0.78 + 0.12 * Math.cos(t), s * (3.52 + 0.12 * Math.sin(t))]); }
+      path.push([x, 0.51, z]);
+      pipe(path, 0.044, 9, X, true, 12);
+      tube([x, 0.9, s * 3.23], [x, 0.9, s * 3.30], 0.060, 7);
+      tube([x - 0.09, 0.51, z], [x + 0.09, 0.51, z], 0.079, 9);
+    }
+    ring([7.65, 0.51, z], X, 0.099, 0.056, 0.05, 7);
+  }
+  for (const x of drains) { tube([x, -0.085, outletZ], [x, -0.56, outletZ], 0.079, 10); tube([x, -0.28, outletZ], [x, -0.21, outletZ], 0.10, 7); }
+  tube([-1.2, -0.56, outletZ], [7.65, -0.56, outletZ], 0.103, 10);
+  ring([7.65, -0.56, outletZ], X, 0.14, 0.088, 0.05, 7);
+  end('network');
+
+  // Hall enclosure
+  const winCenters = [-6.4, -3.2, 0.0, 3.2, 6.4];
+  const winHalfW = 1.15, winSill = 2.55, archSpring = 6.05, wallTop = 8.20, zLeft = -6.50, zRight = 6.50;
+  quad([-9.5, 1.58, zLeft], [9.5, 1.58, zLeft], [9.5, winSill, zLeft], [-9.5, winSill, zLeft], 12, [0, 0, 1]);
+  for (const xc of winCenters) B(xc, winSill - 0.04, zLeft + 0.08, winHalfW * 2 + 0.24, 0.09, 0.22, 3);
+  const pierBounds = [[-9.5, -7.55], [-5.25, -4.35], [-2.05, -1.15], [1.15, 2.05], [4.35, 5.25], [7.55, 9.5]];
+  for (const [x0, x1] of pierBounds) {
+    quad([x0, winSill, zLeft], [x1, winSill, zLeft], [x1, wallTop, zLeft], [x0, wallTop, zLeft], 13, [0, 0, 1]);
+    const cx = (x0 + x1) * 0.5;
+    if (x1 - x0 > 0.5) { B(cx, 4.89, zLeft + 0.14, 0.42, 6.62, 0.28, 13); B(cx, 1.82, zLeft + 0.17, 0.52, 0.48, 0.34, 12); }
+  }
+  const archSegs = 12;
+  for (const xc of winCenters) {
+    const xL = xc - winHalfW, xR = xc + winHalfW;
+    for (let i = 0; i < archSegs; i++) {
+      const a0 = pi * (1 - i / archSegs), a1 = pi * (1 - (i + 1) / archSegs);
+      const ax0 = xc + Math.cos(a0) * winHalfW, ay0 = archSpring + Math.sin(a0) * winHalfW;
+      const ax1 = xc + Math.cos(a1) * winHalfW, ay1 = archSpring + Math.sin(a1) * winHalfW;
+      quad([ax0, ay0, zLeft], [ax1, ay1, zLeft], [ax1, wallTop, zLeft], [ax0, wallTop, zLeft], 13, [0, 0, 1]);
+      const nIn = unit([-Math.cos((a0 + a1) * 0.5), -Math.sin((a0 + a1) * 0.5), 0]);
+      quad([ax0, ay0, zLeft], [ax0, ay0, zLeft - 0.36], [ax1, ay1, zLeft - 0.36], [ax1, ay1, zLeft], 13, nIn);
+      tri([xc, archSpring, zLeft - 0.34], [ax1, ay1, zLeft - 0.34], [ax0, ay0, zLeft - 0.34], 15, [0, 0, 1]);
+      tube([ax0, ay0, zLeft - 0.16], [ax1, ay1, zLeft - 0.16], 0.036, 14, false, 6);
+    }
+    quad([xL, winSill, zLeft - 0.34], [xR, winSill, zLeft - 0.34], [xR, archSpring, zLeft - 0.34], [xL, archSpring, zLeft - 0.34], 15, [0, 0, 1]);
+    quad([xL, winSill, zLeft], [xL, winSill, zLeft - 0.36], [xL, archSpring, zLeft - 0.36], [xL, archSpring, zLeft], 13, [1, 0, 0]);
+    quad([xR, winSill, zLeft - 0.36], [xR, winSill, zLeft], [xR, archSpring, zLeft], [xR, archSpring, zLeft - 0.36], 13, [-1, 0, 0]);
+    for (const f of [-0.5, 0, 0.5]) {
+      const mx = xc + f * winHalfW * 2;
+      const topY = archSpring + Math.sqrt(Math.max(0, winHalfW * winHalfW - (mx - xc) * (mx - xc)));
+      B(mx, (winSill + topY) * 0.5, zLeft - 0.16, 0.042, topY - winSill, 0.055, 14);
+    }
+    for (const my of [3.42, 4.30, 5.18, archSpring]) B(xc, my, zLeft - 0.16, winHalfW * 2, 0.048, 0.055, 14);
+  }
+
+  quad([9.5, 1.58, zRight], [-9.5, 1.58, zRight], [-9.5, 4.20, zRight], [9.5, 4.20, zRight], 12, [0, 0, -1]);
+  quad([9.5, 4.20, zRight], [-9.5, 4.20, zRight], [-9.5, wallTop, zRight], [9.5, wallTop, zRight], 13, [0, 0, -1]);
+  B(0, 4.22, zRight - 0.04, 19.0, 0.10, 0.10, 16);
+  for (const xc of [-6.4, -3.2, 0.0, 5.6]) {
+    B(xc, 4.88, 4.95, 0.44, 6.60, 0.44, 13);
+    B(xc, 2.02, 4.95, 0.56, 0.88, 0.56, 12);
+    B(xc, 2.48, 4.95, 0.59, 0.05, 0.59, 7);
+    B(xc, 8.05, 4.95, 0.58, 0.30, 0.58, 13);
+    if (worldId === 'iris' || worldId === 'deluge') B(xc, 4.15, 4.65, 0.16, 0.32, 0.16, 25); // Amber gallery sconces
+  }
+  B(0, 8.02, 4.95, 19.0, 0.36, 0.50, 13);
+
+  // Les Douches Shower Niche
+  const shX0 = 1.65, shX1 = 3.95, shXc = 2.80, shZ0 = 4.85, shZ1 = 6.42;
+  B(shXc, 1.64, shZ0, shX1 - shX0, 0.12, 0.14, 12);
+  for (const sx of [shX0, shX1]) {
+    B(sx, 2.28, (shZ0 + shZ1) * 0.5, 0.10, 1.40, shZ1 - shZ0, 16);
+    B(sx, 2.98, (shZ0 + shZ1) * 0.5, 0.12, 0.08, shZ1 - shZ0, 12);
+    B(sx, 3.80, shZ0 + 0.04, 0.07, 1.65, 0.07, 7); B(sx, 3.80, shZ1 - 0.04, 0.07, 1.65, 0.07, 7);
+    B(sx, 4.62, (shZ0 + shZ1) * 0.5, 0.07, 0.07, shZ1 - shZ0, 7);
+    B(sx, 3.80, (shZ0 + shZ1) * 0.5, 0.025, 1.56, shZ1 - shZ0 - 0.10, 17);
+    B(sx + (sx === shX0 ? 0.14 : -0.14), 3.15, shZ1 - 0.02, 0.18, 3.14, 0.05, 16);
+    B(sx + (sx === shX0 ? 0.24 : -0.24), 3.15, shZ1 - 0.01, 0.03, 3.14, 0.04, 7);
+  }
+  B(shXc, 3.15, shZ1, shX1 - shX0 - 0.12, 3.14, 0.06, 12);
+  tube([shXc - 0.16, 1.60, shZ1 - 0.16], [shXc - 0.16, 2.86, shZ1 - 0.16], 0.020, 7);
+  tube([shXc + 0.16, 1.60, shZ1 - 0.16], [shXc + 0.16, 2.86, shZ1 - 0.16], 0.020, 7);
+  tube([shXc - 0.22, 2.86, shZ1 - 0.16], [shXc + 0.22, 2.86, shZ1 - 0.16], 0.026, 7);
+  tube([shXc, 2.86, shZ1 - 0.16], [shXc, 4.35, shZ1 - 0.16], 0.024, 7);
+  for (const vx of [shXc - 0.16, shXc + 0.16]) {
+    tube([vx, 2.86, shZ1 - 0.16], [vx, 2.86, shZ1 - 0.28], 0.022, 7);
+    B(vx, 2.86, shZ1 - 0.28, 0.14, 0.024, 0.024, 7); B(vx, 2.86, shZ1 - 0.28, 0.024, 0.14, 0.024, 7);
+    tube([vx, 1.58, shZ1 - 0.16], [vx, 1.65, shZ1 - 0.16], 0.046, 7);
+  }
+  ring([shXc, 1.582, 5.58], Y, 0.13, 0.095, 0.012, 7);
+
+  // Le Hammam Radial Fan Arch + 45° Diamond Relief Plinth + Bullnose Bench + Warm Lantern
+  const hmXc = -4.70, hmZ = 6.40, fanR = 1.05, fanY = 3.05;
+  B(hmXc, 1.84, hmZ - 0.36, 2.20, 0.52, 0.56, 19);
+  B(hmXc, 2.13, hmZ - 0.38, 2.28, 0.07, 0.64, 3);
+  tube([hmXc - 1.14, 2.13, hmZ - 0.70], [hmXc + 1.14, 2.13, hmZ - 0.70], 0.036, 3, true, 10);
+  for (let i = 0; i < 16; i++) {
+    const a0 = pi * (i / 16), a1 = pi * ((i + 1) / 16);
+    const p0 = [hmXc + Math.cos(a0) * fanR, fanY + Math.sin(a0) * fanR, hmZ - 0.03];
+    const p1 = [hmXc + Math.cos(a1) * fanR, fanY + Math.sin(a1) * fanR, hmZ - 0.03];
+    tri([hmXc, fanY, hmZ - 0.06], p1, p0, 20, [0, 0, -1]);
+    tube(p0, p1, 0.028, 7, false, 6);
+  }
+  ring([hmXc, fanY, hmZ - 0.05], [0, 0, -1], 0.14, 0.02, 0.04, 7);
+  tube([hmXc, 2.52, hmZ], [hmXc, 2.52, hmZ - 0.24], 0.018, 7);
+  B(hmXc, 4.18, hmZ - 0.85, 0.22, 0.28, 0.22, 25); // Hammam glowing pendant lantern
+
+  // Deluge Breach: Bent dangling steel rebar & fractured skylight overhang + Neon Pharmacy/Storm accents!
+  if (worldId === 'deluge') {
+    for (const [rx, rz] of [[-1.2, -1.6], [0.4, -1.8], [1.6, -1.5]]) {
+      tube([rx, 9.6, rz], [rx + 0.35, 7.2, rz + 0.55], 0.028, 14); // Bent dangling storm rebar!
+    }
+    // Red-enamel broken railing with vertical brass stanchions on deck (La Brèche tribute!)
+    tube([-6.0, 2.45, 3.05], [-1.2, 2.45, 3.05], 0.026, 10);
+    tube([1.4, 2.45, 3.05], [6.0, 2.45, 3.05], 0.026, 10);
+    for (const sx of [-5.8, -3.5, -1.25, 1.45, 3.7, 5.8]) tube([sx, 1.58, 3.05], [sx, 2.45, 3.05], 0.022, 7);
+    // Vivid emerald underwater storm floodlight glow along basin rim
+    tube([-5.8, 0.35, -2.96], [5.8, 0.35, -2.96], 0.035, 24);
+  }
+
+  // Far End Wall + Diving Tower + Near Wall + Vaulted Roof
+  const xFar = 9.50, xNear = -9.50;
+  quad([xFar, 1.58, -6.5], [xFar, 1.58, 6.5], [xFar, 3.85, 6.5], [xFar, 3.85, -6.5], 12, [-1, 0, 0]);
+  quad([xFar, 3.85, -6.5], [xFar, 3.85, 6.5], [xFar, wallTop, 6.5], [xFar, wallTop, -6.5], 13, [-1, 0, 0]);
+  B(xFar - 0.06, 5.85, 0, 0.10, 2.50, 6.20, 16);
+  B(xFar - 0.09, 5.85, 0, 0.06, 2.22, 5.90, 12);
+  B(8.15, 2.75, 0, 1.05, 2.34, 1.05, 13); B(7.85, 3.92, 0, 1.85, 0.22, 1.50, 13);
+  B(7.35, 4.82, 0, 2.65, 0.20, 1.15, 13); B(8.35, 4.35, 0, 0.72, 0.90, 0.86, 13);
+  for (let i = 0; i < 8; i++) B(9.10 - i * 0.14, 1.72 + i * 0.28, 0.95, 0.28, 0.10, 0.75, 13);
+  for (const sz of [-0.54, 0.54]) {
+    tube([6.80, 5.65, sz], [8.55, 5.65, sz], 0.022, 7); tube([6.80, 5.25, sz], [8.55, 5.25, sz], 0.016, 7);
+    for (const px of [6.85, 7.70, 8.50]) tube([px, 4.92, sz], [px, 5.66, sz], 0.020, 7);
+  }
+  quad([xNear, 1.58, 6.5], [xNear, 1.58, -6.5], [xNear, 3.85, -6.5], [xNear, 3.85, 6.5], 12, [1, 0, 0]);
+  quad([xNear, 3.85, 6.5], [xNear, 3.85, -6.5], [xNear, wallTop, -6.5], [xNear, wallTop, 6.5], 13, [1, 0, 0]);
+
+  const roofY = z => wallTop + 2.35 * Math.cos((z / 6.5) * pi * 0.5);
+  const roofSegs = 12, xSlices = [-9.5, -5.2, -2.4, -1.4, 1.4, 2.4, 5.2, 9.5];
+  const skyBands = [[-5.2, -2.4], [-1.4, 1.4], [2.4, 5.2]];
+  for (let xi = 0; xi < xSlices.length - 1; xi++) {
+    const x0 = xSlices[xi], x1 = xSlices[xi + 1];
+    const isSkyX = skyBands.some(([a, b]) => Math.abs(x0 - a) < 0.01 && Math.abs(x1 - b) < 0.01);
+    for (let zi = 0; zi < roofSegs; zi++) {
+      const z0 = -6.5 + (zi / roofSegs) * 13.0, z1 = -6.5 + ((zi + 1) / roofSegs) * 13.0;
+      const y0 = roofY(z0), y1 = roofY(z1);
+      const isSkyZ = zi === 3 || zi === 4 || (worldId === 'iris' && (zi === 5 || zi === 6));
+      const mat = (isSkyX && isSkyZ) ? 15 : 13;
+      quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z1], [x0, y1, z1], mat, unit([0, -1, (y1 - y0) / (z1 - z0)]));
+      if (isSkyX && isSkyZ) {
+        const xm = (x0 + x1) * 0.5, zm = (z0 + z1) * 0.5, ym = (y0 + y1) * 0.5;
+        tube([x0, ym - 0.04, zm], [x1, ym - 0.04, zm], 0.025, 14, false, 6);
+        tube([xm, y0 - 0.04, z0], [xm, y1 - 0.04, z1], 0.025, 14, false, 6);
+      }
+    }
+  }
+  for (const xr of [-6.4, -3.2, 0.0, 3.2, 6.4]) {
+    const ribPath = [];
+    for (let zi = 0; zi <= 14; zi++) { const z = -6.42 + (zi / 14) * 12.84; ribPath.push([xr, roofY(z) - 0.16, z]); }
+    pipe(ribPath, 0.075, 14, X, false, 8);
+    tube([xr, wallTop + 0.12, -6.35], [xr, wallTop + 0.12, 6.35], 0.026, 14, false, 6);
+  }
+  for (let zi = 0; zi < roofSegs; zi++) {
+    const z0 = -6.5 + (zi / roofSegs) * 13.0, z1 = -6.5 + ((zi + 1) / roofSegs) * 13.0;
+    const y0 = roofY(z0), y1 = roofY(z1);
+    quad([xFar, wallTop, z0], [xFar, wallTop, z1], [xFar, y1, z1], [xFar, y0, z0], 13, [-1, 0, 0]);
+    quad([xNear, wallTop, z1], [xNear, wallTop, z0], [xNear, y0, z0], [xNear, y1, z1], 13, [1, 0, 0]);
+  }
+  for (const [xb, sag, count] of [[-4.2, 0.85, 18], [1.8, 0.78, 18]]) {
+    for (let i = 0; i < count; i++) {
+      const t0 = i / count, t1 = (i + 0.78) / count, tm = (t0 + t1) * 0.5;
+      const z0 = -6.0 + t0 * 12.0, z1 = -6.0 + t1 * 12.0, zm = -6.0 + tm * 12.0;
+      const y0 = 6.95 - sag * Math.sin(t0 * pi), y1 = 6.95 - sag * Math.sin(t1 * pi), ym = 6.95 - sag * Math.sin(tm * pi) - 0.36;
+      tri([xb, y0, z0], [xb, y1, z1], [xb + 0.04, ym, zm], 18, [1, 0, 0]);
+      tri([xb, y1, z1], [xb, y0, z0], [xb + 0.04, ym, zm], 18, [-1, 0, 0]);
+    }
+  }
+  end('hall');
+
+  for (let x = -6; x < 6 - 0.001; x += 0.075) for (let z = -3; z < 3 - 0.001; z += 0.075) {
+    quad([x, 1.35, z], [x, 1.35, z + 0.075], [x + 0.075, 1.35, z + 0.075], [x + 0.075, 1.35, z], 11, Y);
+  }
+  end('water');
+
+  // Shafts: Golden windows + Skylights (or cascading storm curtain in Deluge!)
+  for (const xc of winCenters) addShaft([xc, 5.2, -6.25], [0.28, -0.56, 0.78], 1.15, 11.5, 0.38);
+  for (const [xa, xb] of skyBands) {
+    const dir = worldId === 'deluge' ? [0.06, -0.98, 0.14] : [0.28, -0.56, 0.78];
+    addShaft([(xa + xb) * 0.5, 9.65, -2.2], dir, worldId === 'deluge' ? 1.5 : 1.25, 10.5, worldId === 'deluge' ? 0.45 : 0.34);
+  }
+
+  return { vertices: new Float32Array(data), ranges, shafts: new Float32Array(shafts) };
+}
+
+// Tiles Mother 10F — Photoreal WebGL2 16-bit HDR PBR + True Stepped Fracture + 4-Strata Rust + 9-World Lighting Shaders
+
+function finishBranchesGLSL() {
+  const f = x => Number(x).toFixed(5);
+  const v3 = a => `vec3(${f(a[0])},${f(a[1])},${f(a[2])})`;
+  return TILE_FINISHES.map((s, idx) => `
+  ${idx === 0 ? 'if' : 'else if'}(code==${s.code}){
+    bond=${s.bond};
+    pitch=vec2(${f((s.face[0] + s.joint) / 1000)},${f((s.face[1] + s.joint) / 1000)});
+    halfGap=${f(s.joint / 2000)};
+    lo=${v3(s.low)};hi=${v3(s.high)};grout=${v3(s.grout)};accent=${v3(s.accent)};
+    porosity=${f(s.porosity)};baseRough=${f(s.roughness)};
+    coatStr=${f(s.clearcoat)};coatRough=${f(s.coatRough)};
+    glazeAmp=${f(s.glazeWave)};tiltAmp=${f(s.tilt)};seed=${f(s.seed)};
+  }`).join('\n');
+}
+const MAIN_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 norm;
+layout(location=2) in float type;
+uniform vec3 eye, right, up, forward;
+uniform vec2 lens;
+uniform highp sampler2D field;
+out vec3 vPos, vNorm;
+flat out int vMat;
+void main() {
+  vec3 p = pos;
+  vNorm = norm;
+  vMat = int(type + 0.5);
+  if (vMat == 11) {
+    p.y += texture(field, clamp(p.xz / vec2(12.0, 6.0) + 0.5, 0.0, 1.0)).r;
+  }
+  vPos = p;
+  vec3 v = p - eye;
+  float d = dot(v, forward);
+  gl_Position = vec4(vec2(dot(v, right), dot(v, up)) * lens, d * 1.001 - 0.16, d);
+}`;
+const MAIN_FS = `#version 300 es
+precision highp float;
+in vec3 vPos, vNorm;
+flat in int vMat;
+
+uniform vec3 eye, right, up, forward, sunDir, sunColor;
+uniform vec2 lens;
+uniform int uFinish, uMode, uLightPreset, uCut, uWorld;
+uniform float uWet, uMissing, uSpall, uCrazing, uScale, uRust, uAlgae, uGlazeWave, uTime;
+uniform float uBounced, uReflections, uFlash;
+uniform highp sampler2D field;
+uniform sampler2D sceneCopy;
+
+out vec4 fragColor;
+const float PI = 3.14159265;
+
+float hash12(vec2 p, float seed) {
+  float h = fract((dot(p, vec2(127.1, 313.7)) + seed * 73.13) / 4093.0);
+  h = fract(h * (h + 17.37));
+  return fract(h * (h + 23.19));
+}
+vec2 hash22(vec2 p, float seed) {
+  return vec2(hash12(p, seed), hash12(p + vec2(37.2, 19.7), seed + 53.0));
+}
+float vnoise(vec2 p) {
+  vec2 i = floor(p), a = fract(p);
+  a = a * a * (3.0 - 2.0 * a);
+  return mix(
+    mix(hash12(i, 11.0), hash12(i + vec2(1.0, 0.0), 11.0), a.x),
+    mix(hash12(i + vec2(0.0, 1.0), 11.0), hash12(i + vec2(1.0, 1.0), 11.0), a.x),
+    a.y
+  );
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + vec2(13.1, 7.7);
+    a *= 0.5;
+  }
+  return v;
+}
+
+// Voronoi returning vec3(edgeDist, cellIdHash, nearestDist)
+vec3 voronoiInfo(vec2 x, float seed) {
+  vec2 n = floor(x), f = fract(x);
+  float md1 = 8.0, md2 = 8.0;
+  vec2 bestG = vec2(0.0);
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 o = hash22(n + g, seed);
+      vec2 r = g + o - f;
+      float d = dot(r, r);
+      if (d < md1) { md2 = md1; md1 = d; bestG = n + g; }
+      else if (d < md2) { md2 = d; }
+    }
+  }
+  return vec3(sqrt(md2) - sqrt(md1), hash12(bestG, seed + 7.0), sqrt(md1));
+}
+
+// Procedural Orbital Earth Atmosphere Limb, Cloud Bands & Deep Starfield (L'Apesanteur · Le Belvédère!)
+vec3 evalSpaceBackdrop(vec3 dir) {
+  vec3 d = normalize(dir);
+  // Deep indigo-black space base
+  vec3 col = vec3(0.008, 0.014, 0.032);
+  // Sharp procedural starfield (2 layers of stars)
+  vec2 sph = vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0)));
+  for (int layer = 0; layer < 2; layer++) {
+    float sc = layer == 0 ? 110.0 : 210.0;
+    vec2 cell = floor(sph * sc);
+    vec2 f = fract(sph * sc) - 0.5;
+    vec2 h = hash22(cell, float(layer) * 41.0 + 3.0);
+    float star = smoothstep(0.08, 0.01, length(f - (h - 0.5) * 0.65)) * step(0.965, h.x);
+    float tw = 0.72 + 0.28 * sin(uTime * 2.2 + h.y * 40.0);
+    vec3 sCol = mix(vec3(0.75, 0.88, 1.0), vec3(1.0, 0.90, 0.72), h.y);
+    col += sCol * star * tw * (layer == 0 ? 2.4 : 1.3);
+  }
+  // Milky galactic dust band
+  float gal = exp(-pow(d.y * 2.2 - d.x * 1.1 + 0.15, 2.0) * 3.5);
+  col += vec3(0.03, 0.05, 0.11) * gal * (0.5 + 0.8 * fbm(sph * 4.5));
+
+  // Sweeping Curved Earth Horizon & Luminous Blue Atmospheric Limb framed right behind the telescope & bronze arches!
+  vec3 earthCenter = normalize(vec3(0.72, 0.08, 0.69));
+  float dotE = dot(d, earthCenter);
+  float limbEdge = 0.64;
+  float atmo = exp(-abs(dotE - limbEdge) * 26.0) * 1.85 + exp(-max(0.0, limbEdge - dotE) * 8.0) * 0.42;
+  col += vec3(0.20, 0.62, 1.40) * atmo;
+  if (dotE > limbEdge) {
+    float depth = smoothstep(limbEdge, 0.90, dotE);
+    vec2 earthUV = vec2(d.x * 5.6 + d.y * 2.8, d.z * 5.6 - d.y * 3.8);
+    float swirl = fbm(earthUV + vec2(fbm(earthUV * 1.6) * 0.85, 0.0));
+    float clouds = smoothstep(0.40, 0.74, swirl + 0.22 * sin(earthUV.x * 3.5 + swirl * 4.2));
+    vec3 ocean = mix(vec3(0.015, 0.075, 0.22), vec3(0.05, 0.20, 0.44), depth);
+    vec3 cloudCol = mix(vec3(0.68, 0.84, 1.0), vec3(1.65, 1.68, 1.75), smoothstep(0.55, 0.84, clouds));
+    vec3 earthCol = mix(ocean, cloudCol, clouds * 0.92);
+    earthCol = mix(vec3(0.35, 0.78, 1.55), earthCol, smoothstep(limbEdge, limbEdge + 0.09, dotE));
+    col = mix(col, earthCol, smoothstep(limbEdge, limbEdge + 0.015, dotE));
+  }
+  return col;
+}
+
+// Art Nouveau Stained-Glass Colour Pattern (Bassin des Iris)
+vec3 stainedGlassColor(vec2 p) {
+  vec2 q = p * 0.65;
+  float r = length(vec2(mod(q.x + 1.5, 3.0) - 1.5, q.y + 1.2));
+  float ang = atan(q.y + 1.2, mod(q.x + 1.5, 3.0) - 1.5);
+  float petal = 0.5 + 0.5 * cos(ang * 6.0 + sin(r * 4.5));
+  float lead = smoothstep(0.03, 0.07, abs(fract(r * 1.4) - 0.5)) * smoothstep(0.03, 0.08, abs(sin(ang * 6.0)));
+  vec3 glass = mix(
+    mix(vec3(0.16, 0.72, 0.90), vec3(0.64, 0.32, 0.94), petal),
+    mix(vec3(0.96, 0.78, 0.22), vec3(0.18, 0.84, 0.52), smoothstep(0.4, 1.3, r)),
+    0.45 + 0.35 * sin(q.x * 2.2)
+  );
+  return glass * mix(0.16, 1.40, lead);
+}
+
+vec3 evalSky(vec3 d) {
+  if (uWorld == 2) return evalSpaceBackdrop(d);
+  float h = clamp(d.y, -0.2, 1.0);
+  vec3 horizon, zenith, sunCol;
+  if (uLightPreset == 0) {
+    horizon = vec3(2.45, 1.48, 0.78); zenith = vec3(0.32, 0.54, 0.86); sunCol = vec3(7.5, 4.6, 2.2);
+  } else if (uLightPreset == 1) {
+    horizon = vec3(1.10, 1.15, 1.20); zenith = vec3(0.75, 0.85, 0.96); sunCol = vec3(2.8, 2.75, 2.65);
+  } else if (uLightPreset == 2) {
+    horizon = vec3(0.88, 0.96, 1.02); zenith = vec3(0.55, 0.68, 0.78); sunCol = vec3(1.2, 1.28, 1.35);
+  } else if (uLightPreset == 3) {
+    horizon = vec3(0.65, 0.88, 1.05); zenith = vec3(0.42, 0.55, 0.92); sunCol = vec3(4.2, 3.8, 3.2);
+  } else if (uLightPreset == 4) {
+    // La Nocturne midnight cobalt
+    horizon = vec3(0.08, 0.16, 0.32); zenith = vec3(0.02, 0.05, 0.13); sunCol = vec3(0.55, 0.72, 1.15);
+  } else if (uLightPreset == 8) {
+    // Le Déluge storm indigo + lightning pulse
+    float flash = pow(max(0.0, sin(uTime * 1.9) * sin(uTime * 7.3)), 14.0) * 1.4;
+    horizon = vec3(0.14, 0.24, 0.38) + vec3(0.5, 0.7, 1.0) * flash;
+    zenith  = vec3(0.05, 0.10, 0.20) + vec3(0.3, 0.5, 0.8) * flash;
+    sunCol  = vec3(1.0, 1.35, 1.85);
+  } else {
+    horizon = vec3(0.65, 0.78, 0.88); zenith = vec3(0.28, 0.42, 0.58); sunCol = vec3(2.2, 2.0, 1.8);
+  }
+  vec3 col = mix(horizon, zenith, smoothstep(-0.04, 0.62, h));
+  float sd = max(0.0, dot(normalize(d), sunDir));
+  col += sunCol * (pow(sd, 120.0) * 1.4 + pow(sd, 10.0) * 0.22);
+  return col;
+}
+
+// Analytic sunlit arched-window + skylight + pool-basin shadow test
+vec4 evalSunLightVis(vec3 p) {
+  if (uWorld == 1 || uWorld == 2 || uWorld == 4 || uWorld == 8) return vec4(1.0, 1.0, 1.0, uWorld == 8 ? 1.0 : 0.45);
+  if (uLightPreset == 1) return vec4(1.0, 1.0, 1.0, 1.0);
+  if (uLightPreset == 2) return vec4(1.0, 1.0, 1.0, 0.24);
+  vec3 L = sunDir;
+  float vis = 0.0;
+  vec3 tint = vec3(1.0);
+
+  if (L.z < -0.02 && p.z > -6.48) {
+    float t = (-6.50 - p.z) / L.z;
+    if (t > 0.0) {
+      vec3 hit = p + L * t;
+      if (hit.x > -9.4 && hit.x < 9.4 && hit.y > 2.52 && hit.y < 7.4) {
+        float idx = clamp(floor((hit.x + 8.0) / 3.2), 0.0, 4.0);
+        float xc = -6.4 + idx * 3.2;
+        float dx = abs(hit.x - xc), dy = hit.y - 6.05;
+        float insideWin = hit.y <= 6.05
+          ? smoothstep(1.18, 1.10, dx) * smoothstep(2.50, 2.60, hit.y)
+          : smoothstep(1.18, 1.10, length(vec2(dx, dy)));
+        float mVert = smoothstep(0.022, 0.048, abs(mod(hit.x - xc + 0.575, 1.15) - 0.575));
+        float mHorz = smoothstep(0.022, 0.048, abs(mod(hit.y - 2.55 + 0.44, 0.88) - 0.44));
+        float vWin = insideWin * mix(0.28, 1.0, min(mVert, mHorz));
+        if (vWin > vis) {
+          vis = vWin;
+          if (uLightPreset == 3) tint = mix(vec3(1.0), stainedGlassColor(hit.xy * 0.7), 0.65);
+        }
+      }
+    }
+  }
+  if (L.y > 0.08 && p.y < 9.5) {
+    float t = (9.65 - p.y) / L.y;
+    if (t > 0.0) {
+      vec3 hit = p + L * t;
+      if (hit.z > -3.35 && hit.z < 1.20) {
+        float sx = max(
+          smoothstep(1.45, 1.32, abs(hit.x + 3.8)),
+          max(smoothstep(1.45, 1.32, abs(hit.x)), smoothstep(1.45, 1.32, abs(hit.x - 3.8)))
+        );
+        float sz = uLightPreset == 3 ? smoothstep(2.2, 1.9, abs(hit.z + 1.1)) : smoothstep(1.18, 1.05, abs(hit.z + 2.18));
+        float vSky = sx * sz * (uLightPreset == 3 ? 1.25 : 0.92);
+        if (vSky > vis) {
+          vis = vSky;
+          if (uLightPreset == 3) tint = stainedGlassColor(hit.xz * 0.9);
+        }
+      }
+    }
+  }
+  if (p.y < 1.54 && abs(p.x) <= 6.02 && abs(p.z) <= 3.02 && L.y > 0.05) {
+    float tRim = (1.58 - p.y) / L.y;
+    vec3 rimHit = p + L * tRim;
+    vis *= smoothstep(6.08, 5.92, abs(rimHit.x)) * smoothstep(3.08, 2.92, abs(rimHit.z));
+  }
+  return vec4(tint, clamp(vis, 0.0, 1.2));
+}
+
+// World-Specific Environment Reflections (Space Earth/Lamps, Diner Neon/Bulbs, Filtration Pumps, Pool Hall Windows!)
+vec3 evalHallReflection(vec3 p, vec3 R, float rough) {
+  vec3 d = normalize(R);
+  // Space Observatory (Le Belvédère): reflects orbital Earth, stars, warm globe sconces & curved ribs!
+  if (uWorld == 2) {
+    vec3 space = evalSpaceBackdrop(d) * mix(1.15, 0.55, rough);
+    // Warm amber reflections of balustrade globe sconces
+    float lampGlow = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec3 lp = vec3(-2.4 + float(i) * 2.0, 1.25, 3.12);
+      vec3 toL = normalize(lp - p);
+      lampGlow += pow(max(0.0, dot(d, toL)), mix(95.0, 10.0, rough)) * 2.2;
+    }
+    return space + vec3(1.8, 1.25, 0.58) * lampGlow;
+  }
+  // Night Retro Diner (Le Diner): reflects crimson-pink bar neon, cyan window tube & warm hanging bulbs!
+  if (uWorld == 1) {
+    vec3 night = vec3(0.025, 0.035, 0.055);
+    // Crimson under-bar neon reflection
+    float pinkBar = pow(max(0.0, dot(d, normalize(vec3(0.0, 0.4, -1.0)))), mix(26.0, 4.0, rough));
+    // Exterior "CAFÉ" pink + cyan neon through right windows (+Z)
+    float cafeNeon = pow(max(0.0, dot(d, normalize(vec3(0.25, 0.45, 0.9)))), mix(36.0, 5.0, rough));
+    float cyanStrip = pow(max(0.0, dot(d, normalize(vec3(0.0, 0.65, 0.75)))), mix(28.0, 4.0, rough));
+    // Warm hanging frosted globes overhead
+    float warmBulb = pow(max(0.0, dot(d, normalize(vec3(-0.1, 0.92, -0.25)))), mix(45.0, 6.0, rough));
+    return night + vec3(2.8, 0.22, 0.52) * (pinkBar * 0.75 + cafeNeon * 0.95)
+         + vec3(0.18, 2.2, 2.0) * cyanStrip * 0.65
+         + vec3(2.4, 1.65, 0.85) * warmBulb * 0.9;
+  }
+  // Filtration Room: reflects cold broken high skylight + warm caged pump lamps
+  if (uWorld == 4) {
+    float skyW = pow(max(0.0, dot(d, normalize(vec3(0.85, 0.48, 0.0)))), mix(24.0, 4.0, rough));
+    float pumpL = pow(max(0.0, dot(d, normalize(vec3(-0.2, 0.92, 0.0)))), mix(32.0, 5.0, rough));
+    return vec3(0.03, 0.045, 0.05) + vec3(0.65, 0.95, 1.25) * skyW * 1.4 + vec3(2.2, 1.35, 0.55) * pumpL * 1.1;
+  }
+  // Specimen Lab / Studio softboxes
+  if (uLightPreset == 1 || uWorld == 8) {
+    float sb1 = smoothstep(0.45, 0.88, dot(d, normalize(vec3(-0.55, 0.62, 0.55))));
+    float sb2 = smoothstep(0.55, 0.92, dot(d, normalize(vec3(0.62, 0.48, 0.52))));
+    return mix(vec3(0.14, 0.17, 0.18), vec3(0.62, 0.68, 0.72), smoothstep(-0.3, 0.8, d.y))
+         + vec3(2.2, 1.85, 1.35) * sb1 * (1.0 - rough * 0.65)
+         + vec3(0.75, 0.95, 1.15) * sb2 * (1.0 - rough * 0.65);
+  }
+
+  // Grand Pool Hall Box-Projected Reflection
+  vec3 bMin = vec3(-9.5, 0.0, -6.5), bMax = vec3(9.5, 9.8, 6.5);
+  vec3 invD = 1.0 / (d + vec3(1e-5));
+  vec3 tFar = max((bMin - p) * invD, (bMax - p) * invD);
+  vec3 hit = p + d * max(0.05, min(min(tFar.x, tFar.y), tFar.z));
+  vec3 col = vec3(0.055, 0.075, 0.075);
+
+  if (hit.z < -6.35) {
+    float idx = clamp(floor((hit.x + 8.0) / 3.2), 0.0, 4.0);
+    float xc = -6.4 + idx * 3.2;
+    float dx = abs(hit.x - xc), dy = hit.y - 6.05;
+    float blurW = 0.14 + rough * 0.85;
+    float win = hit.y <= 6.05
+      ? smoothstep(1.16 + blurW, 1.06 - blurW * 0.4, dx) * smoothstep(2.50 - blurW * 0.5, 2.65 + blurW * 0.4, hit.y)
+      : smoothstep(1.16 + blurW, 1.06 - blurW * 0.4, length(vec2(dx, dy)));
+    float mBlur = 0.06 + rough * 0.35;
+    float mGrid = min(
+      smoothstep(0.015, 0.045 + mBlur, abs(mod(hit.x - xc + 0.575, 1.15) - 0.575)),
+      smoothstep(0.015, 0.045 + mBlur, abs(mod(hit.y - 2.55 + 0.44, 0.88) - 0.44))
+    );
+    vec3 skyCol = evalSky(d) * mix(1.38, 0.72, rough);
+    if (uLightPreset == 3) skyCol *= stainedGlassColor(hit.xy * 0.7);
+    vec3 wallCol = hit.y < 2.55 ? vec3(0.055, 0.145, 0.138) : vec3(0.105, 0.108, 0.098);
+    col = mix(wallCol, skyCol, win * mix(0.55, 1.0, mGrid));
+  } else if (hit.y > 9.4) {
+    float blurS = 0.25 + rough * 1.1;
+    float sx = max(
+      smoothstep(1.4 + blurS, 1.15 - blurS * 0.3, abs(hit.x + 3.8)),
+      max(smoothstep(1.4 + blurS, 1.15 - blurS * 0.3, abs(hit.x)), smoothstep(1.4 + blurS, 1.15 - blurS * 0.3, abs(hit.x - 3.8)))
+    );
+    float sz = smoothstep(1.2 + blurS, 0.85 - blurS * 0.2, abs(hit.z + 2.18));
+    vec3 skyPane = evalSky(vec3(0.0, 0.9, -0.3)) * mix(1.25, 0.60, rough);
+    if (uLightPreset == 3) skyPane *= stainedGlassColor(hit.xz * 0.9) * 1.4;
+    col = mix(vec3(0.05, 0.058, 0.062), skyPane, sx * sz);
+  } else if (hit.y < 3.9) {
+    col = vec3(0.055, 0.145, 0.138) * (0.65 + 0.55 * smoothstep(-3.0, 5.0, hit.z));
+  } else {
+    col = vec3(0.14, 0.122, 0.10) * (0.55 + 0.65 * smoothstep(-4.0, 6.0, hit.z));
+  }
+  if (uWorld == 6) col += vec3(0.05, 0.75, 0.62) * smoothstep(0.1, -0.5, d.y) * 0.45; // Emerald storm underwater glow
+  return mix(col, mix(vec3(0.12, 0.16, 0.16), evalSky(d) * 0.32, 0.45), rough * rough * 0.65);
+}
+
+// Cook-Torrance GGX PBR
+float D_GGX(float NoH, float a) { float a2 = a * a; float d = (NoH * a2 - NoH) * NoH + 1.0; return a2 / (PI * d * d + 1e-6); }
+float G_Smith(float NoV, float NoL, float a) { float k = (a + 1.0); k = k * k * 0.125; return (NoV / (NoV * (1.0 - k) + k)) * (NoL / (NoL * (1.0 - k) + k)); }
+vec3 F_Schlick(float VoH, vec3 F0) { return F0 + (1.0 - F0) * pow(clamp(1.0 - VoH, 0.0, 1.0), 5.0); }
+
+// Causal Gravity Rust & Oxide Drip Field (with Grout-Arrested Lateral Bleed!)
+float evalCausalRust(vec3 p, float nearHorizGrout) {
+  float drip = 0.0;
+  // 1. Specimen wall: bolted steel flange at (0.55, 2.38, 0) & brass escutcheon at (-0.45, 2.15, 0)
+  if (uWorld == 8 && vMat == 21) {
+    float dx = abs(p.x - 0.55), dy = 2.40 - p.y;
+    float spread = 0.12 + dy * 0.08 + 0.05 * fbm(vec2(p.x * 16.0, p.y * 3.0)) + nearHorizGrout * 0.16;
+    float trail = smoothstep(spread, 0.012, dx) * smoothstep(-0.08, 0.12, dy) * smoothstep(2.35, 0.10, dy);
+    float fil = 0.45 + 0.55 * fbm(vec2(p.x * 48.0, p.y * 4.5));
+    drip = max(drip, trail * fil * 1.15);
+    // Secondary rust streaks from top brass frame seam
+    float topSeam = smoothstep(2.98, 2.65, p.y) * smoothstep(1.2, 2.8, p.y) * smoothstep(0.45, 0.85, fbm(vec2(p.x * 11.0, p.y * 1.5)));
+    drip = max(drip, topSeam * 0.72);
+  }
+  // 2. Filtration room: heavy rust bleeding beneath stacked pipe wall brackets at x in {-3.6,-1.2,1.2,3.6}, y in {1.95,1.55,1.15}
+  if (uWorld == 4 && vMat == 2) {
+    float dx = min(min(abs(p.x + 3.6), abs(p.x + 1.2)), min(abs(p.x - 1.2), abs(p.x - 3.6)));
+    float dy = 2.02 - p.y;
+    float spread = 0.16 + dy * 0.11 + 0.06 * fbm(vec2(p.x * 12.0, p.y * 2.5)) + nearHorizGrout * 0.22;
+    float trail = smoothstep(spread, 0.015, dx) * smoothstep(-0.1, 0.15, dy);
+    drip = max(drip, trail * (0.55 + 0.45 * fbm(vec2(p.x * 34.0, p.y * 3.8))) * 1.2);
+    // General heavy industrial upper-seam oxide weeping
+    float seam = smoothstep(0.45, 0.82, fbm(vec2(p.x * 4.5 + p.z * 2.0, p.y * 0.9))) * smoothstep(0.1, 2.15, p.y);
+    drip = max(drip, seam * 0.78);
+  }
+  // 3. Pool walls: below 6 return nozzles at x in {-4, 0, 4}, z = ±3, y <= 0.92
+  if (abs(abs(p.z) - 3.0) < 0.28 && p.y < 0.94 && p.y > 0.02) {
+    float dx = min(min(abs(p.x + 4.0), abs(p.x)), abs(p.x - 4.0));
+    float spread = 0.11 + (0.94 - p.y) * 0.06 + nearHorizGrout * 0.14;
+    float trail = smoothstep(spread, 0.015, dx) * smoothstep(0.94, 0.82, p.y) * smoothstep(0.04, 0.42, p.y);
+    drip = max(drip, trail * (0.55 + 0.45 * fbm(vec2(p.x * 38.0, p.y * 5.0))) * 1.1);
+  }
+  // 4. Shower valves & subtle upper-edge wall runoff
+  if (p.z > 6.10 && p.x > 1.7 && p.x < 3.9 && p.y < 2.92) {
+    float dx = min(abs(p.x - 2.64), abs(p.x - 2.96));
+    drip = max(drip, smoothstep(0.08 + nearHorizGrout * 0.10, 0.01, dx) * smoothstep(2.90, 2.75, p.y) * smoothstep(1.62, 2.35, p.y) * 0.85);
+  }
+  float runoff = smoothstep(0.64, 0.88, fbm(vec2(p.x * 4.2 + p.z * 4.2, p.y * 0.65))) * (0.5 + 0.5 * nearHorizGrout);
+  drip = max(drip, runoff * 0.48);
+  return clamp(drip, 0.0, 1.0);
+}
+
+// Animated Concentric Storm Raindrop Ripples (Le Déluge!)
+vec2 rainRippleNormal(vec2 p, float t) {
+  vec2 n = vec2(0.0);
+  for (int i = 0; i < 2; i++) {
+    float sc = i == 0 ? 2.4 : 4.2;
+    vec2 cell = floor(p * sc), f = fract(p * sc) - 0.5;
+    vec2 h = hash22(cell, float(i) * 29.0 + 5.0);
+    float age = fract(t * 0.85 + h.x);
+    vec2 d = f - (h - 0.5) * 0.55;
+    float r = length(d);
+    float ring = sin((r - age * 0.48) * 52.0) * exp(-abs(r - age * 0.48) * 14.0) * (1.0 - age);
+    n += normalize(d + vec2(1e-4)) * ring * 0.08;
+  }
+  return n;
+}
+
+struct TileSample {
+  vec3 albedo;
+  vec3 normal;
+  float roughness;
+  float clearcoat;
+  float coatRough;
+  float cavity;
+};
+
+TileSample evalMotherTile(
+  int code, vec2 uv, vec3 worldP, vec3 baseN, vec3 T, vec3 B,
+  float localWet, float localMissing, float localSpall, float localCrazing,
+  float localScale, float localRust, float localAlgae, float puddleAmt, int isFloor
+) {
+  int bond = 0;
+  vec2 pitch = vec2(0.15, 0.075);
+  float halfGap = 0.0015, porosity = 0.15, baseRough = 0.30;
+  float coatStr = 0.88, coatRough = 0.10, glazeAmp = 1.0, tiltAmp = 0.01, seed = 103.0;
+  vec3 lo = vec3(0.065, 0.215, 0.205), hi = vec3(0.165, 0.395, 0.355);
+  vec3 grout = vec3(0.19, 0.215, 0.205), accent = vec3(0.10, 0.29, 0.26);
+
+  ${finishBranchesGLSL()}
+
+  // Diagonal 45° rotation for Terrazzo (bond == 7)
+  vec2 uvb = uv;
+  if (bond == 7) {
+    uvb = vec2(uv.x + uv.y, uv.y - uv.x) * 0.70710678;
+  }
+  if (bond == 0) {
+    float rowIdx = floor(uvb.y / pitch.y);
+    uvb.x += mod(rowIdx, 2.0) * 0.5 * pitch.x;
+  }
+
+  vec2 a = uvb / pitch;
+  vec2 ij = floor(a);
+  vec2 fuv = fract(a) - 0.5;
+  vec2 edgeDist = (0.5 - abs(fuv)) * pitch;
+  float d = min(edgeDist.x, edgeDist.y) - halfGap;
+
+  float aa = max(0.00008, 0.58 * max(fwidth(uv.x), fwidth(uv.y)));
+  float coverage = smoothstep(-aa, aa, d);
+  float fineFade = 1.0 - smoothstep(0.0005, 0.0042, aa);
+  float farFade = smoothstep(0.18, 0.58, aa / min(pitch.x, pitch.y));
+
+  vec2 h2 = hash22(ij, seed);
+  float h = h2.x;
+  vec2 q = uv + h2 * 1.7;
+  float cloud = vnoise(q * 22.0);
+  float grain = (vnoise(q * 290.0) - 0.5) * fineFade;
+  vec3 base = mix(lo, hi, code == 12 ? h : (0.14 + 0.78 * h));
+  vec2 reliefGrad = vec2(0.0);
+
+  // === BOND / PATTERN GRAMMAR ===
+  if (bond == 5) {
+    // Classic Black & Ivory Diner Checkerboard (La Nocturne · Le Diner!)
+    float isWhite = mod(ij.x + ij.y, 2.0);
+    vec3 blk = lo * (0.85 + 0.30 * cloud);
+    vec3 wht = hi * (0.90 + 0.14 * cloud + 0.06 * (h - 0.5));
+    base = mix(blk, wht, isWhite);
+  } else if (bond == 6) {
+    // Orbital Dark Navy-Black Mirror Slate / Terrazzo (L'Apesanteur · Le Belvédère)
+    float vein = smoothstep(0.45, 0.60, sin(uv.x * 5.0 + uv.y * 3.5 + fbm(uv * 2.4) * 3.0));
+    base = mix(lo, hi, 0.3 + 0.5 * cloud) + vec3(0.015, 0.028, 0.045) * vein;
+  } else if (bond == 7) {
+    // Speckled Terrazzo aggregate chips (fast noise chips, zero extra Voronoi loop!)
+    float agg1 = vnoise(uv * 48.0), agg2 = vnoise(uv * 82.0 + 7.3);
+    vec3 aggCol = agg2 < 0.35 ? vec3(0.18, 0.19, 0.19) : agg2 < 0.68 ? vec3(0.76, 0.72, 0.64) : vec3(0.42, 0.34, 0.25);
+    base = mix(base, aggCol, smoothstep(0.62, 0.76, agg1) * 0.58 * fineFade);
+  } else if (bond == 2) {
+    // Cabochon Marble + 45° Rotated Dark-Green Diamond Corner Inserts (Bassin des Iris!)
+    vec2 cornerP = (0.5 - abs(fuv)) * pitch;
+    float diamondD = (cornerP.x + cornerP.y) - min(pitch.x, pitch.y) * 0.20;
+    float isCab = smoothstep(aa, -aa, diamondD);
+    float vein = smoothstep(0.42, 0.58, sin((uv.x * 7.5 + uv.y * 4.2 + fbm(uv * 3.8) * 3.4)));
+    base = mix(mix(base, base * 0.78, vein * 0.35), accent * (0.85 + 0.25 * h), isCab);
+    d = min(d, abs(diamondD) - 0.0010);
+    coverage = smoothstep(-aa, aa, d);
+  } else if (bond == 3) {
+    // Le Hammam 45° Diamond-in-Square Ceramic Relief + Gilt Fillet
+    float manh = abs(fuv.x) + abs(fuv.y);
+    float innerDome = smoothstep(0.32, 0.0, manh);
+    vec2 rDir = normalize(vec2(sign(fuv.x), sign(fuv.y)) + vec2(1e-5));
+    float slope = (manh < 0.36 ? -1.0 : 1.0) * smoothstep(0.055, 0.0, abs(manh - 0.36));
+    reliefGrad += rDir * slope * 0.42 * fineFade + fuv * innerDome * 0.35 * fineFade;
+    base = mix(base * (0.86 + 0.22 * innerDome), accent, smoothstep(0.018, 0.005, abs(manh - 0.36)) * 0.85);
+  } else if (bond == 4) {
+    // Filtration horizontal alternating teal & cream dado bands
+    float bandSel = step(0.5, mod(floor(uv.y / (pitch.y * 3.0)), 2.0));
+    base = mix(base, accent * (0.86 + 0.28 * h), bandSel);
+  } else if (code == 12) {
+    float streak = vnoise(vec2(q.x + q.y * 0.55, q.y * 0.32) * 86.0 + cloud);
+    base *= 0.76 + 0.32 * cloud + 0.18 * streak + 0.16 * grain;
+  } else if (code == 8) {
+    float pit = smoothstep(0.68, 0.86, vnoise(vec2(uv.x * 16.0, uv.y * 72.0)));
+    base *= 0.90 + 0.16 * cloud - 0.18 * pit;
+    reliefGrad += vec2(0.0, pit * 0.22) * fineFade;
+  } else if (code == 10 && hash12(ij, 607.0) > 0.92) {
+    base = accent; // Les Marées random charcoal mosaic accent tile
+  } else if (code == 11 && isFloor == 1 && abs(mod(ij.y, 19.0) - 9.0) < 1.5) {
+    base = accent;
+  } else {
+    base *= 0.88 + 0.20 * cloud + 0.09 * grain;
+  }
+
+  // === TRUE MULTI-SCALE TILE BREAKAGE, DIAGONAL SHARD SPLITTING & 4-6MM THICKNESS STEP RIM ===
+  float missing = 0.0, fracBorder = 0.0, bisqueLip = 0.0, stepRimAO = 1.0;
+  vec3 subfloorCol = vec3(0.12); vec2 subfloorGrad = vec2(0.0);
+  float grit = fbm(uv * 42.0), pebble = vnoise(uv * 135.0);
+  if (localMissing > 0.02) {
+    float spallMacro = fbm(uv * 0.62 + vec2(1.7, -2.3)) + 0.38 * fbm(uv * 1.95);
+    vec3 shardV = voronoiInfo(uv * (1.8 / max(pitch.x, 0.06)) + fbm(uv * 9.0) * 0.35, seed + 23.0);
+    float tileFailMetric = spallMacro + (h2.y - 0.5) * 0.28;
+    float shardFailMetric = spallMacro + (shardV.y - 0.5) * 0.36;
+    float missThresh = 1.24 - localMissing * 0.86;
+    float wholePop = step(missThresh, tileFailMetric);
+    float diagSnap = step(missThresh - 0.06, shardFailMetric);
+    missing = clamp(max(wholePop, diagSnap * smoothstep(0.015, 0.0, shardV.x - 0.18)), 0.0, 1.0);
+    fracBorder = smoothstep(0.09, 0.0, shardV.x) * (1.0 - missing) * step(missThresh - 0.14, shardFailMetric);
+    bisqueLip = smoothstep(0.032, 0.0, shardV.x) * (1.0 - missing) * step(missThresh - 0.10, shardFailMetric);
+    stepRimAO = mix(1.0, 0.34 + 0.66 * smoothstep(0.0, 0.065, shardV.x), missing) * mix(1.0, 0.45 + 0.55 * smoothstep(0.0, 0.015, max(d, 0.0)), wholePop);
+
+    if (isFloor == 1 || bond == 5) {
+      float residue = smoothstep(0.46, 0.72, fbm(uv * 4.8 + vec2(3.1, -1.9)));
+      vec3 bitumen = vec3(0.038, 0.036, 0.034) * (0.70 + 0.55 * grit);
+      vec3 mortarRes = vec3(0.24, 0.23, 0.20) * (0.78 + 0.42 * pebble);
+      subfloorCol = mix(bitumen, mortarRes, residue * 0.68);
+      subfloorGrad = (vec2(vnoise(uv * 95.0), vnoise(uv * 95.0 + 13.7)) - 0.5) * 0.45 * fineFade;
+    } else {
+      float arcAngle = length((fract(uv * 1.4) - 0.5)) * 125.0 + fbm(uv * 8.0) * 6.0;
+      float comb = sin(arcAngle);
+      float screedMask = smoothstep(0.42, 0.68, fbm(uv * 3.4));
+      vec3 adhesive = vec3(0.22, 0.215, 0.195) * (0.76 + 0.24 * comb + 0.20 * pebble);
+      vec3 concrete = vec3(0.16, 0.165, 0.155) * (0.72 + 0.45 * grit);
+      subfloorCol = mix(concrete, adhesive, screedMask);
+      subfloorGrad = (vec2(cos(arcAngle) * screedMask, sin(arcAngle) * screedMask) * 0.28 + (vec2(pebble, grit) - 0.5) * 0.35) * fineFade;
+    }
+  }
+
+  // === GLAZE SPALLING / PEELING EXPOSING MATTE BISCUIT CLAY (uSpall — La Brèche!) ===
+  float spallNoise = fbm(uv * 7.2 + h2 * 3.1);
+  float spallEdge = spallNoise - (0.94 - localSpall * 0.52);
+  float glazePeel = smoothstep(0.0, 0.035, spallEdge) * coverage * (1.0 - missing) * step(0.02, localSpall);
+  float peelRim = smoothstep(0.028, 0.0, abs(spallEdge)) * coverage * (1.0 - missing) * step(0.02, localSpall);
+  vec3 biscuitClay = vec3(0.56, 0.50, 0.41) * (0.82 + 0.32 * pebble);
+  base = mix(base, biscuitClay, glazePeel * 0.92);
+  base = mix(base, vec3(0.70, 0.66, 0.58), bisqueLip * 0.85); // Bright snapped ceramic edge lip!
+
+  // === DUAL CRACK SYSTEM: Voronoi Glaze Crazing + Cross-Tile Structural Cracks (uCrazing) ===
+  float crackDark = 0.0;
+  vec2 crackGrad = vec2(0.0);
+  if (localCrazing > 0.02 && fineFade > 0.05) {
+    // 1. Sub-mm Voronoi glaze crazing inside surviving glaze
+    vec3 cz = voronoiInfo(q * 34.0, 19.0);
+    float fineCrack = smoothstep(0.052, 0.008, cz.x) * localCrazing * coverage * (1.0 - missing) * (1.0 - glazePeel);
+    // 2. Deep cross-tile structural fracture lines cutting across multiple tiles & grout!
+    vec2 warp = uv + vec2(fbm(uv * 3.8), fbm(uv * 3.8 + vec2(5.2, 1.3))) * 0.24;
+    float sRidge = abs(fbm(warp * 2.4) - 0.5);
+    float structCrack = smoothstep(0.009 + localCrazing * 0.008, 0.001, sRidge) * localCrazing * (1.0 - missing);
+    crackDark = clamp(fineCrack * 0.32 + structCrack * 0.78, 0.0, 0.88);
+    float sx = abs(fbm((warp + vec2(0.004, 0.0)) * 2.4) - 0.5);
+    float sy = abs(fbm((warp + vec2(0.0, 0.004)) * 2.4) - 0.5);
+    crackGrad = (vec2(sx - sRidge, sy - sRidge) * 28.0 * structCrack + vec2(cz.x - 0.03) * 1.5 * fineCrack) * fineFade;
+    base *= 1.0 - crackDark;
+  }
+
+  // === 4-STRATA LAYERED RUST CORROSION WITH GROUT-ARRESTED LATERAL BLEED (uRust) ===
+  float nearHorizGrout = smoothstep(0.018, 0.0, edgeDist.y);
+  float rawRust = localRust * evalCausalRust(worldP, nearHorizGrout);
+  float rustTex = fbm(uv * 24.0 + vec2(1.3, 4.7));
+  float rustVal = clamp(rawRust * (0.62 + 0.68 * rustTex) + rawRust * nearHorizGrout * 0.25, 0.0, 1.0);
+  // 4 distinct physical oxide strata!
+  vec3 rustOchre  = vec3(0.62, 0.34, 0.09); // Outer translucent yellow-ochre bleed
+  vec3 rustSienna = vec3(0.45, 0.14, 0.04); // Mid flaky burnt-sienna hematite crust
+  vec3 rustCore   = vec3(0.11, 0.045, 0.02); // Thick dark wet iron-oxide core
+  vec3 rustCol = mix(rustOchre, rustSienna, smoothstep(0.18, 0.52, rustVal));
+  rustCol = mix(rustCol, rustCore, smoothstep(0.56, 0.84, rustVal));
+  float rustMask = smoothstep(0.08, 0.42, rustVal);
+  vec2 rustGrad = (vec2(vnoise(uv * 110.0), vnoise(uv * 110.0 + 7.1)) - 0.5) * 0.42 * smoothstep(0.32, 0.75, rustVal) * fineFade;
+
+  // === EVAPORATION-EDGE CALCIUM EFFLORESCENCE & COASTAL SALT HALO (uScale) ===
+  float scaleField = fbm(uv * 3.4 + vec2(-4.1, 6.3));
+  float nearGrout = smoothstep(0.016, -0.002, d);
+  float puddleHalo = smoothstep(0.08, 0.25, puddleAmt) * smoothstep(0.65, 0.25, puddleAmt); // Evaporation ring around puddles!
+  float scaleMask = clamp(localScale * smoothstep(0.40, 0.76, scaleField + nearGrout * 0.36 + puddleHalo * 0.45), 0.0, 0.94);
+
+  // === WATERLINE BIOFILM / ALGAE / MOSS IN ERODED JOINTS (uAlgae) ===
+  float algaeNoise = fbm(uv * 2.8 + vec2(7.2, -3.8));
+  float waterline = (vMat == 2) ? exp(-abs(worldP.y - 1.32) * 5.2) : 0.0;
+  float lowCorner = (vMat == 1) ? smoothstep(1.2, 0.0, min(6.0 - abs(worldP.x), 3.0 - abs(worldP.z)))
+                  : (vMat == 2) ? smoothstep(0.55, 0.0, worldP.y)
+                  : smoothstep(2.15, 1.58, worldP.y);
+  float jointMoss = (1.0 - coverage) * 0.34;
+  float algaeMask = clamp(localAlgae * smoothstep(0.36, 0.76, algaeNoise + waterline * 0.55 + lowCorner * 0.45 + jointMoss), 0.0, 0.90);
+
+  // Combine Albedo Layers
+  vec3 groutCol = grout * (0.78 + 0.28 * grain + 0.16 * (scaleField - 0.5));
+  vec3 albedo = mix(groutCol, base, coverage);
+  albedo = mix(albedo, subfloorCol, missing);
+  albedo = mix(albedo, vec3(0.048, 0.095, 0.042) * (0.7 + 0.5 * algaeNoise), algaeMask * 0.80);
+  albedo = mix(albedo, vec3(0.79, 0.78, 0.72) * (0.85 + 0.25 * grain), scaleMask * 0.72);
+  albedo = mix(albedo, rustCol * (0.80 + 0.40 * pebble), rustMask * 0.90);
+
+  // === TRUE NORMAL PERTURBATION ===
+  float aliveTile = coverage * (1.0 - missing);
+  vec2 nGrad = (h2 - 0.5) * 2.0 * tiltAmp * aliveTile * (1.0 - farFade * 0.7);
+  float bevMask = smoothstep(0.0028, 0.0, max(d, 0.0)) * aliveTile * fineFade;
+  vec2 bevDir = edgeDist.x < edgeDist.y ? vec2(sign(fuv.x), 0.0) : vec2(0.0, sign(fuv.y));
+  nGrad += bevDir * bevMask * 0.30;
+
+  // Silky kiln glaze undulation normal (suppressed where glaze peeled off!)
+  float eps = 0.006, gFreq = 11.5;
+  float g0 = vnoise(q * gFreq) + 0.38 * vnoise(q * gFreq * 2.05 + 4.3);
+  float gx = vnoise((q + vec2(eps, 0.0)) * gFreq) + 0.38 * vnoise((q + vec2(eps, 0.0)) * gFreq * 2.05 + 4.3);
+  float gy = vnoise((q + vec2(0.0, eps)) * gFreq) + 0.38 * vnoise((q + vec2(0.0, eps)) * gFreq * 2.05 + 4.3);
+  nGrad += vec2(gx - g0, gy - g0) / eps * 0.0014 * glazeAmp * uGlazeWave * aliveTile * (1.0 - glazePeel) * fineFade;
+  nGrad += reliefGrad * aliveTile + crackGrad + rustGrad;
+  // Glaze peel blister rim & snapped shard thickness rim normals!
+  nGrad += vec2(peelRim * 0.32, -peelRim * 0.28) * fineFade;
+  nGrad += vec2(fracBorder * 0.42, fracBorder * 0.35) * fineFade;
+  nGrad = mix(nGrad, subfloorGrad, missing);
+  nGrad += (vec2(vnoise(uv * 240.0), vnoise(uv * 240.0 + 17.3)) - 0.5) * 0.20 * (1.0 - coverage) * (1.0 - missing) * fineFade;
+
+  vec3 N = normalize(baseN - T * nGrad.x - B * nGrad.y);
+  float cavity = mix(0.50, 1.0, smoothstep(-halfGap * 0.4, 0.0022, d)) * stepRimAO * (1.0 - crackDark * 0.45);
+
+  // === TRI-ZONE MOISTURE + HIGH-CONTRAST MICRO-ROUGHNESS + RAINDROP RIPPLES ===
+  float por = mix(0.92, porosity, aliveTile * (1.0 - glazePeel));
+  por = max(por, max(scaleMask * 0.88, max(rustMask * 0.80, glazePeel * 0.82)));
+  float absorb = clamp(localWet * 1.9, 0.0, 1.0);
+  albedo = pow(max(albedo, vec3(0.002)), vec3(1.0 + 0.54 * por * absorb));
+
+  float film = clamp((localWet - 0.36) / 0.64, 0.0, 1.0);
+  float matteCrust = clamp(scaleMask * 0.90 + smoothstep(0.25, 0.72, rustVal) * 0.78 + glazePeel * 0.95 + missing, 0.0, 1.0);
+  float effCoatStr = coatStr * (1.0 - matteCrust * 0.92);
+  float finalCoat = mix(film * 0.82, max(effCoatStr, film), aliveTile);
+  float finalCoatRough = mix(mix(0.90, 0.09, film), mix(coatRough + crackDark * 0.25 + matteCrust * 0.60, 0.045, film), aliveTile);
+  float finalRough = mix(mix(0.94, 0.42, film), mix(baseRough, baseRough * 0.45, film), aliveTile);
+  finalRough = clamp(finalRough + matteCrust * 0.52 * (1.0 - film * 0.55) + algaeMask * 0.16, 0.04, 0.96);
+
+  if (puddleAmt > 0.01) {
+    vec2 rip = uWorld == 6 ? rainRippleNormal(uv, uTime) : vec2(sin(uv.x * 18.0 + uTime * 1.3) * cos(uv.y * 16.0 - uTime * 1.1) * 0.003);
+    vec3 puddleN = normalize(vec3(rip.x, 1.0, rip.y));
+    N = normalize(mix(N, puddleN, puddleAmt));
+    albedo *= mix(1.0, 0.66, puddleAmt);
+    finalCoat = mix(finalCoat, 1.0, puddleAmt);
+    finalCoatRough = mix(finalCoatRough, 0.020, puddleAmt);
+    finalRough = mix(finalRough, 0.045, puddleAmt);
+    cavity = mix(cavity, 0.92, puddleAmt * 0.75);
+  }
+
+  float faceArea = (1.0 - 2.0 * halfGap / pitch.x) * (1.0 - 2.0 * halfGap / pitch.y);
+  albedo = mix(albedo, mix(grout * 0.85, 0.5 * (lo + hi), faceArea), farFade * 0.50 * (1.0 - missing) * (bond == 5 ? 0.0 : 1.0));
+
+  TileSample ts;
+  ts.albedo = albedo; ts.normal = N; ts.roughness = finalRough;
+  ts.clearcoat = finalCoat; ts.coatRough = finalCoatRough; ts.cavity = cavity;
+  return ts;
+}
+
+void main() {
+  vec3 baseN = normalize(vNorm);
+  vec3 V = normalize(eye - vPos);
+
+  // Emissive Space Earth & Starfield Dome (m=22)
+  if (vMat == 22) {
+    fragColor = vec4(evalSpaceBackdrop(normalize(vPos - eye)), 1.0);
+    return;
+  }
+  // Emissive Neon & Warm Lamps (m=23 pink neon, m=24 cyan neon, m=25 warm lamp)
+  if (vMat == 23) { fragColor = vec4(4.8, 0.35, 0.78, 1.0); return; }
+  if (vMat == 24) { fragColor = vec4(0.22, 3.6, 3.2, 1.0); return; }
+  if (vMat == 25) { fragColor = vec4(3.8, 2.75, 1.45, 1.0); return; }
+  // Transparent Overhanging Space Glass Floor (m=28 — shows Earth/Stars + glass sheen!)
+  if (vMat == 28) {
+    vec3 refl = evalHallReflection(vPos, reflect(-V, baseN), 0.05);
+    vec3 refr = evalSpaceBackdrop(-V);
+    float fres = mix(0.08, 0.85, pow(1.0 - max(0.0, dot(baseN, V)), 4.0));
+    float smudge = vnoise(vPos.xz * 2.5) * 0.08;
+    fragColor = vec4(mix(refr, refl, fres + smudge), 1.0);
+    return;
+  }
+  // Sunlit sky panes & skylights
+  if (vMat == 15) {
+    vec3 sky = evalSky(-V * vec3(1.0, -1.0, 1.0) + vec3(-0.2, 0.35, -0.5));
+    if (uLightPreset == 3) {
+      vec2 sp = abs(baseN.y) > 0.5 ? vPos.xz * 0.85 : vPos.xy * 0.75;
+      sky = stainedGlassColor(sp) * 2.2;
+    } else if (uWorld == 1) {
+      sky = evalSky(vec3(0.0, 0.25, 1.0)) * 1.4;
+    } else {
+      sky *= (uLightPreset == 0 ? 1.55 : (uLightPreset == 1 ? 0.95 : 0.85));
+    }
+    fragColor = vec4(sky, 1.0);
+    return;
+  }
+
+  // Physical R0217 Water Surface
+  if (vMat == 11) {
+    vec2 uv = clamp(vPos.xz / vec2(12.0, 6.0) + 0.5, 0.0, 1.0);
+    vec2 sl = texture(field, uv).ba;
+    if (uWorld == 1) sl = vec2(sin(vPos.x * 3.5 + uTime * 1.8), cos(vPos.z * 4.2 - uTime * 1.4)) * 0.05;
+    vec3 N = normalize(vec3(sl.x * 1.15, sqrt(max(0.02, 1.0 - dot(sl, sl))), sl.y * 1.15));
+    vec3 inc = -V, refl = reflect(inc, N), refr = refract(inc, N, 1.0 / 1.333);
+    float fres = mix(0.04, 1.0, pow(1.0 - max(0.0, dot(N, V)), 4.2));
+    vec3 envR = uReflections > 0.5 ? evalHallReflection(vPos, refl, 0.04) : evalSky(refl) * 0.35;
+    if (uWorld == 1) {
+      // Dark twilight water with shimmering crimson/cyan neon ribbons!
+      vec3 deepW = vec3(0.01, 0.025, 0.045);
+      fragColor = vec4(mix(deepW, envR * 1.35, fres), 1.0);
+      return;
+    }
+    vec3 limit = (vec3(sign(refr.x) * 6.0, 0.0, sign(refr.z) * 3.0) - vPos) / (refr + vec3(1e-5));
+    float path = max(0.0, min(min(limit.x, limit.y), limit.z));
+    vec3 hitP = vPos + path * refr;
+    vec3 vh = hitP - eye;
+    vec2 src = 0.5 + 0.5 * lens * vec2(dot(vh, right), dot(vh, up)) / max(0.05, dot(vh, forward));
+    vec2 here = gl_FragCoord.xy / vec2(textureSize(sceneCopy, 0));
+    src = mix(here, src, 0.80 * smoothstep(0.0, 0.10, min(min(src.x, src.y), min(1.0 - src.x, 1.0 - src.y))));
+    vec3 tr = texture(sceneCopy, src).rgb;
+    vec4 sv = evalSunLightVis(hitP);
+    float caust = pow(vnoise(hitP.xz * 3.8 + sl * 2.5 + uTime * 0.45), 3.0) * sv.w;
+    tr += sunColor * sv.rgb * vec3(0.45, 0.85, 0.78) * caust * 0.62;
+    tr = mix(vec3(0.015, 0.24, 0.27), tr, exp(-vec3(0.42, 0.115, 0.095) * path));
+    vec3 H = normalize(V + sunDir);
+    float glint = pow(max(0.0, dot(N, H)), 380.0) * evalSunLightVis(vPos).w * 4.5;
+    fragColor = vec4(mix(tr, envR, fres) + sunColor * glint, 1.0);
+    return;
+  }
+
+  vec3 T = abs(baseN.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : (abs(baseN.x) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
+  vec3 B = normalize(cross(baseN, T));
+  vec2 uv = abs(baseN.y) > 0.7 ? vPos.xz : vec2(abs(baseN.x) > 0.7 ? vPos.z : vPos.x, vPos.y);
+
+  vec3 albedo = vec3(0.5), N = baseN;
+  float roughness = 0.65, metallic = 0.0, clearcoat = 0.0, coatRough = 0.15, ao = 1.0;
+
+  float puddleNoise = fbm(vPos.xz * 0.52 + vec2(1.4, -2.3));
+  float isShowerArea = step(1.5, vPos.x) * step(vPos.x, 4.1) * step(4.75, vPos.z);
+  float isHammamArea = step(-6.0, vPos.x) * step(vPos.x, -3.4) * step(4.75, vPos.z);
+
+  float localWet = uWet, puddleAmt = 0.0;
+  if (uMode == 2) {
+    localWet = 0.0; puddleAmt = 0.0;
+  } else if (uMode == 0) {
+    if (vMat == 1 || (vMat == 5 && (uWorld == 4 || uWorld == 6 || uWorld == 8))) {
+      float centerBias = (uWorld == 0 || uWorld == 6) ? 0.18 * smoothstep(5.5, 1.0, abs(vPos.x)) : 0.12;
+      float hField = puddleNoise + centerBias;
+      puddleAmt = smoothstep(0.66 - uWet * 0.34, 0.78 - uWet * 0.34, hField) * smoothstep(0.05, 0.25, uWet);
+      if (uWorld == 2) puddleAmt = 0.0; // Space observatory floor is dry mirror-polished slate
+      localWet = clamp(uWet * 0.82 + puddleAmt * 0.5, 0.0, 1.0);
+    } else if (vMat == 2) {
+      localWet = clamp(uWet * (0.25 + 0.85 * smoothstep(0.95, 0.02, vPos.y) + exp(-abs(vPos.y - 1.32) * 8.0) * 0.45), 0.0, 1.0);
+    } else if (vMat == 5) {
+      float nearPool = smoothstep(2.2, 0.1, max(abs(vPos.x) - 6.0, abs(vPos.z) - 3.0));
+      puddleAmt = smoothstep(0.74 - uWet * 0.26, 0.86 - uWet * 0.26, puddleNoise + isShowerArea * 0.24 + nearPool * 0.14) * smoothstep(0.15, 0.4, uWet);
+      localWet = clamp(uWet * (0.35 + 0.5 * nearPool + 0.55 * isShowerArea) + puddleAmt * 0.4, 0.0, 1.0);
+    } else {
+      localWet = uWet * 0.25;
+    }
+  } else if (uMode == 1) {
+    localWet = vPos.y < 1.40 ? 1.0 : uWet * 0.45 * smoothstep(2.0, 0.1, max(abs(vPos.x) - 6.0, abs(vPos.z) - 3.0));
+  }
+
+  // === SINGLE CALL SITE FOR evalMotherTile (Instant ANGLE/HLSL Shader Compile!) ===
+  bool useTileDeck = (vMat == 5 && isShowerArea < 0.5 && (uFinish == 7 || uWorld == 5 || uWorld == 6));
+  if (vMat == 1 || vMat == 2 || vMat == 12 || vMat == 19 || vMat == 21 || useTileDeck) {
+    int tileCode = uFinish;
+    int isFlr = (vMat == 1 || useTileDeck) ? 1 : 0;
+    float lMiss = uMissing, lSpall = uSpall, lCraze = uCrazing, lScale = uScale, lRust = uRust, lAlgae = uAlgae;
+    vec2 tileUV = (vMat == 1) ? (uv + vec2(6.0, 3.0)) : (useTileDeck ? uv : (uv + vec2(6.0, 0.0)));
+
+    if (useTileDeck) {
+      if (uFinish == 7 || uWorld == 5) {
+        tileCode = 7; lMiss *= 0.2; lSpall *= 0.3; lCraze *= 0.4; lScale *= 0.4; lRust = 0.0; lAlgae *= 0.3;
+      } else {
+        tileCode = (uFinish == 10) ? 10 : 9; lMiss *= 0.45; lSpall *= 0.6; lCraze *= 0.85; lScale *= 0.85; lRust *= 0.3; lAlgae *= 0.5;
+      }
+    } else {
+      if (uWorld == 0 && vMat == 12 && isShowerArea > 0.5 && uFinish == 0) tileCode = 3;
+      if (uWorld == 0 && vMat == 12 && isHammamArea > 0.5 && uFinish == 0) tileCode = 4;
+      if (vMat == 19) tileCode = 5;
+      if (vMat == 21) {
+        float tSpan = clamp((vPos.x + 2.30) / 4.60, 0.0, 1.0);
+        lCraze = clamp(uCrazing * smoothstep(0.12, 0.38, tSpan) + 0.25 * smoothstep(0.18, 0.45, tSpan), 0.0, 1.0);
+        lSpall = clamp(uSpall * smoothstep(0.24, 0.56, tSpan), 0.0, 1.0);
+        lScale = clamp(uScale * smoothstep(0.32, 0.70, tSpan), 0.0, 1.0);
+        lRust  = clamp(uRust * smoothstep(0.35, 0.75, tSpan), 0.0, 1.0);
+        lMiss  = clamp(uMissing * smoothstep(0.54, 0.92, tSpan) * 1.35, 0.0, 1.0);
+        localWet = uWet * smoothstep(0.18, 0.85, tSpan);
+      }
+    }
+
+    TileSample ts = evalMotherTile(
+      tileCode, tileUV, vPos, baseN, T, B,
+      localWet, lMiss, lSpall, lCraze, lScale, lRust, lAlgae, puddleAmt, isFlr
+    );
+    albedo = ts.albedo; N = ts.normal; roughness = ts.roughness;
+    clearcoat = ts.clearcoat; coatRough = ts.coatRough; ao *= ts.cavity;
+  } else if (vMat == 20) {
+    // Le Hammam Semi-Circular Fluted Radial Fan-Arch Glazed Tile
+    vec2 rel = vec2(vPos.x - (-4.70), vPos.y - 3.05);
+    float ang = atan(rel.y, rel.x);
+    float flutePhase = fract(ang / PI * 16.0);
+    float rib = sin(flutePhase * PI);
+    float fluteId = floor(ang / PI * 16.0);
+    float isGold = step(0.5, mod(fluteId, 4.0) < 0.5 ? 1.0 : 0.0);
+    albedo = (isGold > 0.5 ? vec3(0.72, 0.56, 0.22) : mix(vec3(0.025, 0.24, 0.24), vec3(0.022, 0.08, 0.16), mod(fluteId, 2.0))) * (0.82 + 0.26 * rib);
+    metallic = isGold * 0.72;
+    vec2 tang = normalize(vec2(-rel.y, rel.x) + vec2(1e-5));
+    float slope = cos(flutePhase * PI) * 0.48;
+    N = normalize(baseN + vec3(tang.x * slope, tang.y * slope, 0.0));
+    roughness = mix(0.20, 0.32, isGold); clearcoat = 0.92 * (1.0 - isGold * 0.4); coatRough = 0.08; ao *= 0.65 + 0.35 * rib;
+  } else if (vMat == 16) {
+    vec2 pitch = vec2(0.052), a = uv / pitch, ij = floor(a), fuv = fract(a) - 0.5;
+    vec2 e = (0.5 - abs(fuv)) * pitch;
+    float d = min(e.x, e.y) - 0.0014, aa = max(0.0001, 0.55 * max(fwidth(uv.x), fwidth(uv.y)));
+    float cov = smoothstep(-aa, aa, d);
+    vec3 cream = vec3(0.78, 0.74, 0.61) * (0.90 + 0.16 * hash12(ij, 77.0));
+    albedo = mix(vec3(0.22, 0.21, 0.19), cream, cov) * (1.0 - localWet * 0.14);
+    vec2 tilt = (hash22(ij, 77.0) - 0.5) * 0.022 * cov;
+    N = normalize(baseN - T * tilt.x - B * tilt.y);
+    roughness = mix(0.86, 0.24, cov); clearcoat = cov * 0.86; coatRough = 0.10; ao *= mix(0.60, 1.0, cov);
+  } else if (vMat == 3 || vMat == 5) {
+      vec2 tileSz = (vMat == 3) ? vec2(0.45, 0.30) : (isShowerArea > 0.5 ? vec2(0.065) : (uWorld == 4 ? vec2(0.25) : vec2(0.45)));
+      vec2 a = uv / tileSz, ij = floor(a), fuv = fract(a) - 0.5;
+      vec2 e = (0.5 - abs(fuv)) * tileSz;
+      float d = min(e.x, e.y) - 0.0022, aa = max(0.00015, 0.55 * max(fwidth(uv.x), fwidth(uv.y)));
+      float cov = smoothstep(-aa, aa, d), fine = vnoise(uv * 85.0), blotch = fbm(uv * 1.8);
+      if (isShowerArea > 0.5 && vMat == 5) {
+        vec3 sage = vec3(0.26, 0.36, 0.29) * (0.88 + 0.20 * hash12(ij, 91.0));
+        vec2 sp = abs(vPos.xz - vec2(2.80, 5.58));
+        float deco = step(0.42, sp.x) * step(sp.x, 0.62) * step(0.32, sp.y) * step(sp.y, 0.52);
+        albedo = mix(vec3(0.14, 0.16, 0.15), mix(sage, vec3(0.025, 0.085, 0.082), deco), cov);
+        roughness = mix(0.86, 0.32, cov); clearcoat = cov * 0.72; coatRough = 0.14;
+      } else {
+        vec3 stone = mix(vec3(0.30, 0.29, 0.25), vec3(0.55, 0.51, 0.44), 0.35 + 0.40 * blotch + 0.18 * fine + 0.10 * hash12(ij, 31.0));
+        if (vMat == 3) stone = uWorld == 1 ? vec3(0.76, 0.71, 0.58) * (0.92 + 0.12 * fine) : stone * 1.14;
+        if (uWorld == 4 && vMat == 5) stone = mix(stone * 0.65, vec3(0.68, 0.35, 0.08), smoothstep(0.34, 0.26, abs(abs(vPos.z) - 0.52)) * 0.8);
+        stone = mix(stone, vec3(0.14, 0.17, 0.12), uAlgae * smoothstep(0.48, 0.78, blotch) * 0.52);
+        stone = mix(stone, vec3(0.75, 0.74, 0.68), uScale * smoothstep(0.58, 0.85, blotch) * 0.48);
+        albedo = mix(vec3(0.14, 0.14, 0.13), stone, cov);
+        roughness = mix(0.92, 0.65, cov); clearcoat = 0.10; coatRough = 0.30;
+      }
+      vec2 bev = (e.x < e.y ? vec2(sign(fuv.x), 0.0) : vec2(0.0, sign(fuv.y))) * smoothstep(0.004, 0.0, max(d, 0.0)) * cov * 0.22;
+      N = normalize(baseN - T * bev.x - B * bev.y);
+      ao *= mix(0.60, 1.0, cov);
+      albedo = pow(max(albedo, vec3(0.003)), vec3(1.0 + 0.54 * clamp(localWet * 1.8, 0.0, 1.0)));
+      float film = clamp((localWet - 0.35) / 0.65, 0.0, 1.0);
+      clearcoat = max(clearcoat, film * 0.92); coatRough = mix(coatRough, 0.055, film);
+      if (puddleAmt > 0.01) {
+        vec2 rip = uWorld == 6 ? rainRippleNormal(uv, uTime) : vec2(0.0);
+        N = normalize(mix(N, normalize(vec3(rip.x, 1.0, rip.y)), puddleAmt));
+        clearcoat = mix(clearcoat, 1.0, puddleAmt); coatRough = mix(coatRough, 0.022, puddleAmt); roughness = mix(roughness, 0.05, puddleAmt);
+      }
+  } else if (vMat == 4) {
+    float t = (uWorld == 4 || abs(vPos.x) > 6.3) ? vPos.x : vPos.z;
+    float fw = max(0.001, fwidth(t) / 0.024);
+    float k = abs(fract(t / 0.024) - 0.5);
+    float slot = mix(smoothstep(0.18 - fw * 0.6, 0.22 + fw * 0.6, k), 0.56, smoothstep(0.28, 0.72, fw));
+    albedo = mix(vec3(0.04, 0.05, 0.05), vec3(0.42, 0.38, 0.32), slot) * (1.0 - localWet * 0.22);
+    roughness = mix(0.95, 0.45, slot); metallic = slot * 0.45; clearcoat = localWet * 0.50 * slot;
+  } else if (vMat == 6) {
+    albedo = vec3(0.035, 0.042, 0.046); roughness = 0.88;
+  } else if (vMat == 7) {
+    // Aged brass / chrome / stainless with verdigris patina & chrome ribs
+    float pat = fbm(vPos.xz * 6.0 + vPos.y * 4.5);
+    float verd = smoothstep(0.52, 0.82, pat) * max(uRust, uScale) * (uWorld == 1 ? 0.15 : 0.70);
+    vec3 brass = vec3(0.80, 0.64, 0.34), chrome = vec3(0.84, 0.86, 0.88);
+    vec3 metalCol = (uWorld == 2 || isShowerArea > 0.5 || isHammamArea > 0.5 || vPos.x > 6.5) ? brass : (uWorld == 1 ? chrome : mix(chrome, brass, 0.5 * uRust));
+    albedo = mix(metalCol, vec3(0.15, 0.44, 0.34), verd);
+    metallic = mix(0.94, 0.14, verd); roughness = mix(0.18, 0.76, verd);
+  } else if (vMat == 8) {
+    albedo = vec3(0.86, 0.86, 0.84); roughness = 0.24; clearcoat = 0.75;
+  } else if (vMat == 9) {
+    // Blistered, peeling aqua industrial filter tank paint exposing dark corroded steel + calcium streaks!
+    float peel = smoothstep(0.52, 0.66, fbm(vec2(vPos.x * 4.0 + vPos.z * 4.0, vPos.y * 3.5))) * uRust;
+    float rustP = smoothstep(0.60, 0.78, fbm(vec2(vPos.x * 7.0, vPos.y * 5.0))) * uRust;
+    vec3 aquaPaint = vec3(0.08, 0.44, 0.52);
+    albedo = mix(aquaPaint, vec3(0.14, 0.13, 0.13), peel * 0.85);
+    albedo = mix(albedo, vec3(0.45, 0.16, 0.05), rustP * 0.90);
+    albedo = mix(albedo, vec3(0.78, 0.77, 0.72), uScale * smoothstep(0.62, 0.84, fbm(vPos.xy * 6.0)) * 0.55);
+    roughness = mix(0.34, 0.88, max(peel, rustP)); metallic = mix(0.2, 0.55, peel * (1.0 - rustP));
+  } else if (vMat == 10) {
+    albedo = uWorld == 2 ? vec3(0.52, 0.24, 0.10) : vec3(0.72, 0.18, 0.08);
+    roughness = uWorld == 2 ? 0.36 : 0.42; metallic = uWorld == 2 ? 0.05 : 0.35; clearcoat = uWorld == 2 ? 0.45 : 0.15;
+  } else if (vMat == 13) {
+    // Aged plaster / cracked concrete with lime blistering & structural cracks
+    float n1 = fbm(uv * 0.65), n2 = fbm(uv * 3.8);
+    float crack = smoothstep(0.012, 0.001, abs(fbm(uv * 2.2) - 0.5)) * uCrazing;
+    float flake = smoothstep(0.60, 0.72, fbm(uv * 1.45 + vec2(4.2, 1.1))) * uMissing;
+    float damp = smoothstep(2.6, 1.58, vPos.y) * uWet * 0.48;
+    albedo = mix(vec3(0.20, 0.19, 0.16), vec3(0.44, 0.40, 0.33), 0.35 + 0.45 * n1 + 0.18 * n2);
+    albedo = mix(albedo, vec3(0.14, 0.13, 0.12), flake * 0.68);
+    albedo = mix(albedo, vec3(0.72, 0.71, 0.66), uScale * smoothstep(0.58, 0.82, n1) * 0.45);
+    albedo *= (1.0 - damp * 0.40) * (1.0 - crack * 0.65) * (uWorld == 1 ? 0.42 : 1.0);
+    roughness = 0.86 - damp * 0.22;
+  } else if (vMat == 14) {
+    float rust = smoothstep(0.35, 0.70, fbm(vPos.xy * 3.5 + vPos.z * 2.0)) * max(0.35, uRust);
+    albedo = mix(vec3(0.07, 0.08, 0.085), vec3(0.38, 0.14, 0.05), rust * 0.85);
+    metallic = mix(0.75, 0.12, rust); roughness = mix(0.38, 0.86, rust);
+  } else if (vMat == 17) {
+    float flute = sin(vPos.z * 115.0);
+    N = normalize(baseN + vec3(0.0, 0.0, flute * 0.28));
+    albedo = vec3(0.32, 0.52, 0.50); roughness = 0.22; clearcoat = 0.90; coatRough = 0.12;
+  } else if (vMat == 18) {
+    if (uWorld == 1) {
+      // Ribbed crimson diner vinyl upholstery!
+      float rib = 0.5 + 0.5 * sin(vPos.z * 48.0);
+      albedo = vec3(0.42, 0.05, 0.06) * (0.78 + 0.28 * rib);
+      roughness = 0.30; clearcoat = 0.65; coatRough = 0.22;
+    } else {
+      float sel = mod(floor((vPos.z + 6.5) * 1.5), 4.0);
+      albedo = sel < 0.5 ? vec3(0.55, 0.16, 0.12) : sel < 1.5 ? vec3(0.62, 0.44, 0.14) : sel < 2.5 ? vec3(0.12, 0.34, 0.32) : vec3(0.58, 0.54, 0.44);
+      roughness = 0.92;
+    }
+  } else if (vMat == 26) {
+    // Jagged broken window glass shard
+    albedo = vec3(0.32, 0.45, 0.55); roughness = 0.08; clearcoat = 1.0; coatRough = 0.04;
+  } else if (vMat == 27) {
+    // Scattered 3D broken tile shards & rubble debris on floor!
+    float hS = hash12(floor(vPos.xz * 12.0), 83.0);
+    albedo = uWorld == 1 ? mix(vec3(0.08, 0.08, 0.08), vec3(0.68, 0.64, 0.56), step(0.45, hS))
+           : mix(vec3(0.12, 0.30, 0.28), vec3(0.54, 0.49, 0.41), step(0.5, hS));
+    roughness = mix(0.35, 0.86, step(0.5, hS)); clearcoat = 0.4 * step(hS, 0.5);
+  }
+
+  // Contact / Corner AO
+  if (vMat == 1 && (uWorld == 0 || uWorld >= 3 && uWorld <= 7)) ao *= 0.66 + 0.34 * smoothstep(0.0, 0.65, min(6.0 - abs(vPos.x), 3.0 - abs(vPos.z)));
+  else if (vMat == 2) ao *= 0.68 + 0.32 * smoothstep(0.0, 0.42, vPos.y);
+  else if (vMat == 5) ao *= 0.72 + 0.28 * smoothstep(0.0, 0.65, min(9.5 - abs(vPos.x), 6.5 - abs(vPos.z)));
+
+  // === DIRECT LIGHT + CLEARCOAT ===
+  vec3 L = sunDir;
+  vec4 sunVis = evalSunLightVis(vPos);
+  vec3 directSunCol = sunColor * sunVis.rgb;
+  float NoV = max(0.001, dot(N, V)), NoL = max(0.0, dot(N, L));
+  vec3 H = normalize(V + L);
+  float NoH = max(0.0, dot(N, H)), VoH = max(0.0, dot(V, H));
+
+  vec3 F0 = mix(vec3(0.04), albedo, metallic);
+  vec3 F = F_Schlick(VoH, F0);
+  float a = max(0.04, roughness * roughness);
+  vec3 spec = (D_GGX(NoH, a) * G_Smith(NoV, NoL, a) * F) / (4.0 * NoV * NoL + 0.001);
+  vec3 direct = ((1.0 - F) * (1.0 - metallic) * albedo / PI + spec) * directSunCol * NoL * sunVis.w;
+
+  if (clearcoat > 0.01) {
+    float ca = max(0.025, coatRough * coatRough);
+    float cF = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
+    float cSpec = (D_GGX(NoH, ca) * G_Smith(NoV, NoL, ca) * cF) / (4.0 * NoV * NoL + 0.001);
+    direct = direct * (1.0 - clearcoat * cF * 0.5) + directSunCol * (cSpec * clearcoat * NoL * sunVis.w);
+  }
+
+  // === WORLD PRACTICAL LIGHTS (Diner Neon + Bulbs, Space Sconces + Earthshine, Filtration Pump Lamps, Hammam Lantern!) ===
+  if (uWorld == 1) {
+    // Diner: warm pendant bulbs + crimson under-bar neon + exterior cyan/pink neon!
+    for (int i = 0; i < 3; i++) {
+      vec3 lp = vec3(-3.5 + float(i) * 3.0, 2.38, -0.65);
+      vec3 toL = lp - vPos; float dL = length(toL); vec3 ld = toL / max(dL, 0.01);
+      float att = 1.0 / (1.0 + 0.48 * dL * dL);
+      float lNoL = max(0.0, dot(N, ld));
+      vec3 lH = normalize(V + ld);
+      float lSpec = pow(max(0.0, dot(N, lH)), mix(22.0, 160.0, clearcoat)) * (0.28 + clearcoat);
+      direct += (albedo / PI * (1.0 - metallic) + vec3(lSpec * 0.50)) * vec3(2.1, 1.32, 0.62) * lNoL * att;
+    }
+    // Crimson bar neon spill
+    vec3 barP = vec3(clamp(vPos.x, -6.0, 5.0), 0.96, -1.94);
+    float dB = length(barP - vPos); vec3 lb = (barP - vPos) / max(dB, 0.01);
+    direct += (albedo / PI + vec3(0.45) * pow(max(0.0, dot(N, normalize(V + lb))), 42.0) * (0.3 + clearcoat))
+            * vec3(3.4, 0.24, 0.58) * max(0.0, dot(N, lb)) / (1.0 + 0.45 * dB * dB);
+    // Exterior "CAFÉ" neon + moonlight spill through right windows (+Z)
+    vec3 neoP = vec3(1.4, 2.55, 3.65);
+    float dN = length(neoP - vPos); vec3 ln = (neoP - vPos) / max(dN, 0.01);
+    direct += (albedo / PI + vec3(0.55) * pow(max(0.0, dot(N, normalize(V + ln))), 52.0) * (0.3 + clearcoat))
+            * vec3(2.8, 0.35, 0.72) * max(0.0, dot(N, ln)) / (1.0 + 0.22 * dN * dN);
+  } else if (uWorld == 2) {
+    // Space Observatory: warm globe balustrade sconces + luminous blue Earthshine!
+    for (int i = 0; i < 3; i++) {
+      vec3 lp = vec3(-2.2 + float(i) * 2.4, 1.25, 3.05);
+      vec3 toL = lp - vPos; float dL = length(toL); vec3 ld = toL / max(dL, 0.01);
+      float att = 1.0 / (1.0 + 0.28 * dL * dL);
+      float lSpec = pow(max(0.0, dot(N, normalize(V + ld))), mix(28.0, 180.0, clearcoat)) * (0.3 + clearcoat);
+      direct += (albedo / PI * (1.0 - metallic) + vec3(lSpec * 0.55)) * vec3(2.6, 1.72, 0.78) * max(0.0, dot(N, ld)) * att;
+    }
+    // Blue Earthshine grazing light from +X, +Z
+    vec3 eDir = normalize(vec3(0.55, 0.35, 0.75));
+    direct += (albedo / PI * (1.0 - metallic) + vec3(0.28) * pow(max(0.0, dot(N, normalize(V + eDir))), 48.0))
+            * vec3(0.55, 1.05, 1.95) * max(0.0, dot(N, eDir)) * 0.85;
+  } else if (uWorld == 4) {
+    // Filtration: warm caged pump lamps + cold window spill
+    for (int i = 0; i < 2; i++) {
+      vec3 lp = i == 0 ? vec3(-1.6, 3.7, -0.4) : vec3(2.4, 3.8, 0.6);
+      vec3 toL = lp - vPos; float dL = length(toL); vec3 ld = toL / max(dL, 0.01);
+      float att = 1.0 / (1.0 + 0.18 * dL * dL);
+      direct += (albedo / PI * (1.0 - metallic) + vec3(0.32) * pow(max(0.0, dot(N, normalize(V + ld))), 44.0))
+              * vec3(2.8, 1.75, 0.78) * max(0.0, dot(N, ld)) * att;
+    }
+  } else if (uWorld == 6) {
+    // Deluge storm: vivid underwater emerald floodlight + warm amber gallery sconces!
+    vec3 emP = vec3(clamp(vPos.x, -5.8, 5.8), 0.35, -2.8);
+    float dE = length(emP - vPos); vec3 le = (emP - vPos) / max(dE, 0.01);
+    direct += (albedo / PI + vec3(0.35) * pow(max(0.0, dot(N, normalize(V + le))), 38.0))
+            * vec3(0.18, 2.8, 2.2) * max(0.0, dot(N, le)) / (1.0 + 0.12 * dE * dE);
+  } else if (vPos.z > 4.2 && vPos.y > 1.55 && vPos.y < 5.0) {
+    vec3 lp = vPos.x < -3.2 ? vec3(-4.70, 3.85, 5.35) : vec3(2.80, 4.15, 5.15);
+    vec3 toL = lp - vPos; float dL = length(toL); vec3 ld = toL / max(dL, 0.001);
+    float att = 1.0 / (1.0 + 0.30 * dL * dL);
+    vec3 lCol = vPos.x < -3.2 ? vec3(2.4, 1.55, 0.72) : vec3(1.55, 1.45, 1.28);
+    direct += (albedo / PI * (1.0 - metallic) + vec3(0.35) * pow(max(0.0, dot(N, normalize(V + ld))), mix(24.0, 140.0, clearcoat))) * lCol * max(0.0, dot(N, ld)) * att;
+  }
+
+  // Flashlight (F key)
+  if (uFlash > 0.5) {
+    vec3 toFrag = vPos - eye; float distF = length(toFrag); vec3 fDir = toFrag / max(distF, 0.001);
+    float cone = smoothstep(0.84, 0.96, dot(fDir, forward));
+    float atten = 1.0 / (1.0 + 0.07 * distF * distF);
+    direct += (albedo / PI * (1.0 - metallic) + vec3(0.24) * pow(max(0.0, dot(N, normalize(V - fDir))), 52.0))
+            * vec3(3.8, 3.2, 2.5) * cone * atten * max(0.0, dot(N, -fDir));
+  }
+
+  // === INDIRECT BOUNCED GI ===
+  vec3 indirectDiff = vec3(0.0);
+  if (uBounced > 0.5) {
+    if (uWorld == 1) {
+      indirectDiff = albedo * (vec3(0.04, 0.06, 0.11) + vec3(0.10, 0.03, 0.04) * smoothstep(2.0, -3.0, vPos.z));
+    } else if (uWorld == 2) {
+      indirectDiff = albedo * (vec3(0.06, 0.12, 0.24) + vec3(0.09, 0.06, 0.03) * smoothstep(-2.0, 3.0, vPos.z));
+    } else if (uWorld == 4) {
+      indirectDiff = albedo * vec3(0.08, 0.12, 0.13);
+    } else if (uWorld == 6) {
+      indirectDiff = albedo * mix(vec3(0.06, 0.18, 0.22), vec3(0.14, 0.22, 0.34), N.y * 0.5 + 0.5);
+    } else if (uLightPreset == 1 || uWorld == 8) {
+      indirectDiff = albedo * mix(vec3(0.24, 0.26, 0.28), vec3(0.62, 0.66, 0.70), N.y * 0.5 + 0.5) * 0.85;
+    } else if (uLightPreset == 3) {
+      indirectDiff = albedo * mix(vec3(0.10, 0.26, 0.28), vec3(0.32, 0.38, 0.58), N.y * 0.5 + 0.5) * 0.72;
+    } else {
+      float fromWin = smoothstep(-0.3, 0.9, -N.z) * smoothstep(7.5, -6.5, vPos.z);
+      vec3 winB = vec3(0.68, 0.50, 0.32) * (0.28 + 0.62 * fromWin);
+      vec3 flrB = vec3(0.54, 0.38, 0.21) * smoothstep(-0.2, 0.9, -N.y) * 0.68;
+      float nearBasin = smoothstep(5.5, 0.0, max(abs(vPos.x) - 6.0, abs(vPos.z) - 3.0)) * smoothstep(5.5, 0.5, vPos.y);
+      vec3 tealB = vec3(0.09, 0.30, 0.27) * (0.35 + 0.65 * nearBasin);
+      indirectDiff = albedo * (winB + flrB + tealB + vec3(0.18, 0.24, 0.32) * smoothstep(-0.3, 0.9, N.y) * 0.38) * 0.54;
+    }
+  } else {
+    indirectDiff = albedo * vec3(0.016, 0.020, 0.025);
+  }
+
+  // === ENVIRONMENT REFLECTIONS ===
+  vec3 indirectSpec = vec3(0.0);
+  if (uReflections > 0.5) {
+    vec3 R = reflect(-V, N);
+    vec3 envBase = evalHallReflection(vPos, R, roughness);
+    indirectSpec += envBase * F_Schlick(NoV, F0) * (1.0 - roughness * 0.68) * (0.45 + 0.55 * ao);
+    if (clearcoat > 0.01) {
+      vec3 envCoat = evalHallReflection(vPos, R, coatRough);
+      float cFenv = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
+      indirectSpec += envCoat * (cFenv * clearcoat * (1.0 - coatRough * 0.52));
+    }
+  }
+
+  vec3 color = direct + (indirectDiff * (1.0 - metallic) + indirectSpec) * ao;
+  if (uWorld != 2 && uWorld != 8) {
+    float haze = 1.0 - exp(-length(eye - vPos) * 0.013);
+    vec3 hazeCol = uWorld == 1 ? vec3(0.04, 0.06, 0.12) : uWorld == 6 ? vec3(0.06, 0.14, 0.20) : uLightPreset == 3 ? vec3(0.12, 0.20, 0.26) : vec3(0.24, 0.18, 0.12);
+    color = mix(color, hazeCol * (0.4 + 0.6 * uBounced), haze * 0.24);
+  }
+
+  float alpha = (uCut == 1 && (vMat <= 6 || vMat == 12 || vMat == 13 || vMat >= 19)) ? 0.14 : (vMat == 17 || vMat == 26 ? 0.68 : 1.0);
+  fragColor = vec4(color, alpha);
+}`;
+const SHAFT_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 pos;
+layout(location=1) in vec3 norm;
+layout(location=2) in vec3 uvInt;
+uniform vec3 eye, right, up, forward;
+uniform vec2 lens;
+out vec3 vPos, vNorm, vUVI;
+void main() {
+  vPos = pos; vNorm = norm; vUVI = uvInt;
+  vec3 v = pos - eye;
+  float d = dot(v, forward);
+  gl_Position = vec4(vec2(dot(v, right), dot(v, up)) * lens, d * 1.001 - 0.16, d);
+}`;
+const SHAFT_FS = `#version 300 es
+precision highp float;
+in vec3 vPos, vNorm, vUVI;
+uniform vec3 eye;
+uniform int uLightPreset, uWorld;
+uniform float uTime, uShaftStrength;
+out vec4 fragColor;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void main() {
+  vec3 V = normalize(eye - vPos);
+  float facing = pow(abs(dot(normalize(vNorm), V)), 1.65);
+  float across = pow(max(0.0, sin(vUVI.x * 3.14159265)), 2.8);
+  float along = smoothstep(0.0, 0.18, vUVI.y) * pow(1.0 - vUVI.y, 1.7);
+  float floorFade = smoothstep(0.15, 1.65, vPos.y);
+  float dust = uWorld == 6
+    ? 0.55 + 0.45 * noise(vec2(vUVI.x * 28.0, vUVI.y * 12.0 - uTime * 3.8)) // Cascading rain/water curtain!
+    : 0.72 + 0.28 * noise(vec2(vUVI.x * 6.0 + uTime * 0.04, vUVI.y * 8.0 - uTime * 0.06));
+  float a = facing * across * along * floorFade * dust * vUVI.z * uShaftStrength;
+  vec3 beamCol = uLightPreset == 3
+    ? mix(vec3(0.45, 0.95, 1.15), vec3(0.95, 0.55, 1.10), 0.5 + 0.5 * sin(vPos.x * 0.8)) * a * 0.85
+    : uWorld == 6 ? vec3(0.55, 0.85, 1.05) * a * 0.95
+    : uWorld == 4 ? vec3(0.68, 0.86, 1.05) * a * 0.75
+    : vec3(1.55, 0.98, 0.48) * a;
+  fragColor = vec4(beamCol, 1.0);
+}`;
+const POST_VS = `#version 300 es
+precision highp float;
+out vec2 vUV;
+void main() {
+  vec2 p = vec2((gl_VertexID & 1) * 2, (gl_VertexID & 2));
+  vUV = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+const BLOOM_FS = `#version 300 es
+precision highp float;
+in vec2 vUV;
+uniform sampler2D srcTex;
+uniform vec2 texelDir;
+uniform int uExtract;
+out vec4 fragColor;
+void main() {
+  if (uExtract == 1) {
+    vec3 c = texture(srcTex, vUV).rgb;
+    float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    fragColor = vec4(c * smoothstep(1.0, 2.2, lum), 1.0);
+    return;
+  }
+  vec3 sum = texture(srcTex, vUV).rgb * 0.227027;
+  float weights[4] = float[4](0.1945946, 0.1216216, 0.054054, 0.016216);
+  for (int i = 1; i <= 4; i++) {
+    vec2 off = texelDir * float(i) * 1.45;
+    sum += (texture(srcTex, vUV + off).rgb + texture(srcTex, vUV - off).rgb) * weights[i - 1];
+  }
+  fragColor = vec4(sum, 1.0);
+}`;
+const COMPOSITE_FS = `#version 300 es
+precision highp float;
+in vec2 vUV;
+uniform sampler2D hdrTex, bloomTex;
+uniform float uExposure, uVignette, uSharpness;
+out vec4 fragColor;
+vec3 agxToneMap(vec3 x) {
+  x = max(x, vec3(0.0));
+  const mat3 M1 = mat3(0.84247906,0.04232824,0.04237565, 0.07843360,0.87846864,0.07843360, 0.07922375,0.07916613,0.87914297);
+  const mat3 M2 = mat3(1.19687900,-0.05289685,-0.05297163, -0.09802088,1.15190313,-0.09804345, -0.09902975,-0.09896118,1.15107368);
+  vec3 v = M1 * x;
+  v = (v * (v * 2.51 + 0.03)) / (v * (v * 2.43 + 0.59) + 0.14);
+  return clamp(M2 * v, 0.0, 1.0);
+}
+void main() {
+  vec2 px = 1.0 / vec2(textureSize(hdrTex, 0));
+  vec3 c = texture(hdrTex, vUV).rgb;
+  if (uSharpness > 0.01) {
+    vec3 blur = 0.25 * (
+      texture(hdrTex, vUV + vec2(0.0, px.y)).rgb + texture(hdrTex, vUV - vec2(0.0, px.y)).rgb +
+      texture(hdrTex, vUV + vec2(px.x, 0.0)).rgb + texture(hdrTex, vUV - vec2(px.x, 0.0)).rgb
+    );
+    c = max(vec3(0.0), c + (c - blur) * uSharpness * 0.35);
+  }
+  vec3 col = agxToneMap((c + texture(bloomTex, vUV).rgb * 0.26) * exp2(uExposure));
+  if (uVignette > 0.01) {
+    vec2 q = vUV * 2.0 - 1.0;
+    col *= mix(1.0, smoothstep(2.15, 0.56, dot(q, q)), uVignette * 0.68);
+  }
+  fragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+}`;
+
+// Tiles Mother 10F — Multi-World 16-bit HDR Workbench Runtime (Bridged seamlessly to Tiles Mother 10F Shell!)
+function startWorkbench10F() {
+  const $ = id => document.getElementById(id);
+  const canvas = $('glCanvas');
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+  if (!gl) { $('statusText').textContent = '需要 WebGL2 浏览器支持'; return; }
+
+  const finishSel = $('finishSel');
+  TILE_FINISHES.forEach(s => finishSel.add(new Option(s.name, String(s.code))));
+
+  function makeProgram(vsSrc, fsSrc) {
+    const prog = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vsSrc], [gl.FRAGMENT_SHADER, fsSrc]]) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      gl.attachShader(prog, sh);
+    }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    const loc = {};
+    for (let i = 0, n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS); i < n; i++) {
+      const info = gl.getActiveUniform(prog, i);
+      if (info) loc[info.name] = gl.getUniformLocation(prog, info.name);
+    }
+    return { prog, loc };
+  }
+
+  const mainP = makeProgram(MAIN_VS, MAIN_FS);
+  const shaftP = makeProgram(SHAFT_VS, SHAFT_FS);
+  const bloomP = makeProgram(POST_VS, BLOOM_FS);
+  const compP = makeProgram(POST_VS, COMPOSITE_FS);
+
+  const mainVAO = gl.createVertexArray(), mainVBO = gl.createBuffer();
+  gl.bindVertexArray(mainVAO); gl.bindBuffer(gl.ARRAY_BUFFER, mainVBO);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+
+  const shaftVAO = gl.createVertexArray(), shaftVBO = gl.createBuffer();
+  gl.bindVertexArray(shaftVAO); gl.bindBuffer(gl.ARRAY_BUFFER, shaftVBO);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 36, 24);
+  gl.bindVertexArray(null);
+  const emptyVAO = gl.createVertexArray();
+
+  // R0217 2D Wave Physics Lattice
+  const W = 160, H = 80, F = new Float32Array(W * H * 4), tmp = new Float32Array(W * H);
+  function disturb(cx, cy, r = 5, amp = 0.036) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const d = Math.hypot(x - cx, y - cy) / r;
+      if (d < 1) F[(y * W + x) * 4] += (0.5 + 0.5 * Math.cos(d * Math.PI)) * amp;
+    }
+  }
+  function stepWave() {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const k = y * W + x, i = k * 4;
+      const l = F[x ? i - 4 : i], r = F[x < W - 1 ? i + 4 : i];
+      const u = F[y ? i - W * 4 : i], d = F[y < H - 1 ? i + W * 4 : i];
+      F[i + 1] = (F[i + 1] + ((l + r + u + d) * 0.25 - F[i]) * 2.0) * 0.994;
+      tmp[k] = F[i] + F[i + 1];
+      const a = l - r, b = u - d, sc = 1.0 / Math.hypot(a, b, 0.15);
+      F[i + 2] = a * sc; F[i + 3] = b * sc;
+    }
+    for (let i = 0; i < tmp.length; i++) F[i * 4] = tmp[i];
+  }
+  for (let j = 0; j < 10; j++) disturb(10 + j * 14, (j * 29) % 68 + 6, 5, j % 2 ? 0.045 : -0.045);
+  for (let i = 0; i < 14; i++) stepWave();
+
+  const extFloat = gl.getExtension('EXT_color_buffer_float');
+  const extLinear = gl.getExtension('OES_texture_float_linear');
+  const hdrInternal = extFloat ? gl.RGBA16F : gl.RGBA8;
+  const hdrType = extFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+  function createTex(unit, filter = gl.LINEAR) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    return t;
+  }
+  const waveTex = createTex(0, extLinear ? gl.LINEAR : gl.NEAREST);
+  const sceneCopyTex = createTex(1, gl.LINEAR);
+  const hdrTex = createTex(2, gl.LINEAR);
+  const bloomTexA = createTex(3, gl.LINEAR), bloomTexB = createTex(4, gl.LINEAR);
+  const sceneFBO = gl.createFramebuffer(), depthRB = gl.createRenderbuffer();
+  const bloomFBO_A = gl.createFramebuffer(), bloomFBO_B = gl.createFramebuffer();
+
+  let geo = null, rw = 1, rh = 1, bw = 1, bh = 1, aspect = 1;
+  const state = {
+    worldIdx: 0, worldId: 'ormes', finish: 0, mode: 0, lightPreset: 0, agingPreset: 2,
+    exposure: 0.15, wet: 0.76, missing: 0.42, spall: 0.50, crazing: 0.65,
+    scale: 0.62, rust: 0.64, algae: 0.62, glazeWave: 1.15,
+    quality: 1.0, bounced: true, shafts: true, reflections: true,
+    vignette: 0.52, flash: false, walkMode: false, crouch: false
+  };
+
+  // Exact hero camera per world!
+  const WORLD_CAMS = {
+    ormes:      { yaw: -1.13, pitch: 0.14,  dist: 10.0, target: [1.2, 2.2, -0.4],   eye: [-7.5, 3.3, 3.6],   wYaw: 0.42,  wPitch: -0.10 },
+    diner:      { yaw: -1.66, pitch: 0.08,  dist: 6.2,  target: [1.4, 1.35, 0.25],  eye: [-4.8, 1.65, 0.75], wYaw: -0.08, wPitch: -0.08 },
+    space:      { yaw: -2.28, pitch: 0.16,  dist: 5.2,  target: [0.6, 1.05, 0.35],  eye: [-3.2, 1.85, -2.9], wYaw: 0.72,  wPitch: -0.14 },
+    hammam:     { yaw: -3.10, pitch: 0.06,  dist: 2.65, target: [-4.70, 2.78, 6.2], eye: [-4.6, 2.94, 3.6],  wYaw: 1.55,  wPitch: -0.06 },
+    filtration: { yaw: -1.62, pitch: 0.08,  dist: 6.0,  target: [1.2, 1.55, 0.15],  eye: [-4.6, 1.85, 0.45], wYaw: -0.05, wPitch: -0.08 },
+    iris:       { yaw: -1.16, pitch: 0.22,  dist: 9.2,  target: [1.5, 2.0, -0.2],   eye: [-6.8, 4.0, 3.4],   wYaw: 0.40,  wPitch: -0.18 },
+    deluge:     { yaw: -1.12, pitch: 0.15,  dist: 9.4,  target: [1.0, 1.9, -0.2],   eye: [-7.0, 3.2, 3.5],   wYaw: 0.42,  wPitch: -0.12 },
+    douches:    { yaw: -3.07, pitch: 0.10,  dist: 2.15, target: [2.80, 2.58, 6.2],  eye: [2.68, 2.78, 4.10], wYaw: 1.52,  wPitch: -0.08 },
+    specimen:   { yaw: 0.08,  pitch: 0.04,  dist: 3.15, target: [0.0, 1.48, 0.0],   eye: [0.25, 1.62, 3.10], wYaw: -1.57, wPitch: -0.04 }
+  };
+
+  let yaw = -1.13, pitch = 0.14, dist = 10.0, target = [1.2, 2.2, -0.4];
+  let walkEye = [-7.5, 3.3, 3.6], walkYaw = 0.42, walkPitch = -0.10;
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const Y = [0, 1, 0];
+
+  const sliders = [];
+  function syncSliders() {
+    for (const s of sliders) { $(s.id).value = String(state[s.key]); $(s.valId).textContent = s.fmt(state[s.key]); }
+  }
+  function applyAgingPreset(idx) {
+    const p = AGING_PRESETS[idx] || AGING_PRESETS[2];
+    state.agingPreset = idx;
+    for (const k of ['wet', 'missing', 'spall', 'crazing', 'scale', 'rust', 'algae', 'glazeWave']) state[k] = p[k];
+    document.querySelectorAll('[data-aging]').forEach(b => b.classList.toggle('on', Number(b.dataset.aging) === idx));
+    syncSliders();
+  }
+
+  function loadWorld(id, notifyParent = true) {
+    const idx = Math.max(0, WORLDS.findIndex(w => w.id === id));
+    const w = WORLDS[idx];
+    state.worldIdx = idx;
+    state.worldId = w.id;
+    geo = buildWorldGeometry(w.id);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mainVBO);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.vertices, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, shaftVBO);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.shafts, gl.STATIC_DRAW);
+
+    state.finish = w.defaultFinish;
+    finishSel.value = String(state.finish);
+    state.lightPreset = w.light;
+    state.mode = w.mode;
+    applyAgingPreset(w.defaultAging);
+    state.exposure = w.id === 'diner' ? -0.10 : w.id === 'filtration' ? 0.32 : w.id === 'space' ? 0.12 : 0.15;
+    state.flash = (w.id === 'filtration');
+    $('chkFlash').checked = state.flash;
+    syncSliders();
+
+    const c = WORLD_CAMS[w.id];
+    yaw = c.yaw; pitch = c.pitch; dist = c.dist; target = c.target.slice();
+    walkEye = c.eye.slice(); walkYaw = c.wYaw; walkPitch = c.wPitch;
+
+    document.querySelectorAll('[data-world]').forEach(b => b.classList.toggle('on', b.dataset.world === w.id));
+    document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', Number(b.dataset.mode) === state.mode));
+    const isPoolWorld = ['ormes', 'hammam', 'iris', 'deluge', 'douches'].includes(w.id);
+    $('modeGroup').hidden = !isPoolWorld;
+    $('btnWave').hidden = !(isPoolWorld && state.mode === 1);
+    $('statusText').textContent = w.sub;
+
+    if (notifyParent && window.parent && window.parent !== window && window.parent.report) {
+      try { window.parent.report('aging', w.id); } catch (_) {}
+    }
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.0) * state.quality;
+    rw = Math.max(320, Math.round(canvas.clientWidth * dpr));
+    rh = Math.max(240, Math.round(canvas.clientHeight * dpr));
+    bw = Math.max(80, rw >> 2); bh = Math.max(60, rh >> 2);
+    canvas.width = rw; canvas.height = rh; aspect = rw / rh;
+
+    gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, hdrInternal, rw, rh, 0, gl.RGBA, hdrType, null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depthRB);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, rw, rh);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, hdrTex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRB);
+    gl.bindTexture(gl.TEXTURE_2D, sceneCopyTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, hdrInternal, rw, rh, 0, gl.RGBA, hdrType, null);
+    for (const [fbo, tex] of [[bloomFBO_A, bloomTexA], [bloomFBO_B, bloomTexB]]) {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, hdrInternal, bw, bh, 0, gl.RGBA, hdrType, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    $('resInfo').textContent = `${rw} × ${rh} · ${extFloat ? '16-bit HDR' : 'SDR'}`;
+  }
+
+  function toggleWalk(on) {
+    state.walkMode = on;
+    $('btnWalk').classList.toggle('on', on);
+    $('btnWalk').textContent = on ? '退出漫游' : '人视漫游';
+    $('hintBar').textContent = on
+      ? 'WASD 行走 · 拖拽环视 · C 蹲低看砖 · F 手电 · Esc 退出'
+      : '左键旋转 · Shift 平移 · 滚轮推拉 · F 手电 · G 反弹光';
+    if (on) {
+      const dir = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+      const e = add(target, mul(dir, dist));
+      walkEye = e.slice();
+      const f = unit(mul(dir, -1));
+      walkYaw = Math.atan2(f[2], f[0]);
+      walkPitch = Math.asin(Math.max(-0.95, Math.min(0.95, f[1])));
+    }
+  }
+
+  // UI Wiring
+  finishSel.onchange = () => { state.finish = Number(finishSel.value); };
+  document.querySelectorAll('[data-world]').forEach(btn => { btn.onclick = () => loadWorld(btn.dataset.world, true); });
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.onclick = () => {
+      state.mode = Number(btn.dataset.mode);
+      document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', Number(b.dataset.mode) === state.mode));
+      $('btnWave').hidden = state.mode !== 1;
+      if (state.mode === 3) { yaw = 0.55; pitch = 0.34; dist = 16.5; target = [0.2, 0.3, 0.0]; }
+      if (state.mode === 1) disturb(80, 40, 8, 0.085);
+    };
+  });
+  document.querySelectorAll('[data-aging]').forEach(btn => { btn.onclick = () => applyAgingPreset(Number(btn.dataset.aging)); });
+  $('btnWalk').onclick = () => toggleWalk(!state.walkMode);
+  $('btnDrawer').onclick = () => { const open = $('drawer').classList.toggle('open'); $('btnDrawer').classList.toggle('on', open); };
+  $('btnCloseDrawer').onclick = () => { $('drawer').classList.remove('open'); $('btnDrawer').classList.remove('on'); };
+  $('btnWave').onclick = () => disturb(80, 40, 8, 0.11);
+  $('btnReset').onclick = () => { const c = WORLD_CAMS[state.worldId]; yaw = c.yaw; pitch = c.pitch; dist = c.dist; target = c.target.slice(); };
+  $('btnStill').onclick = () => {
+    renderFrame(performance.now() * 0.001);
+    const a = document.createElement('a');
+    a.download = `tiles-mother-10f-${state.worldId}.png`;
+    a.href = canvas.toDataURL('image/png'); a.click();
+  };
+
+  function bindRange(id, valId, key, fmt) {
+    sliders.push({ id, valId, key, fmt });
+    const inp = $(id), out = $(valId);
+    inp.oninput = () => { state[key] = Number(inp.value); out.textContent = fmt(state[key]); };
+    out.textContent = fmt(state[key]);
+  }
+  const pct = v => Math.round(v * 100) + '%';
+  bindRange('rngWet', 'valWet', 'wet', pct);
+  bindRange('rngMiss', 'valMiss', 'missing', pct);
+  bindRange('rngSpall', 'valSpall', 'spall', pct);
+  bindRange('rngCraze', 'valCraze', 'crazing', pct);
+  bindRange('rngScale', 'valScale', 'scale', pct);
+  bindRange('rngRust', 'valRust', 'rust', pct);
+  bindRange('rngAlgae', 'valAlgae', 'algae', pct);
+  bindRange('rngGlaze', 'valGlaze', 'glazeWave', v => v.toFixed(2) + '×');
+  bindRange('rngExp', 'valExp', 'exposure', v => (v >= 0 ? '+' : '') + v.toFixed(2) + ' EV');
+  $('selQuality').onchange = () => { state.quality = Number($('selQuality').value); resize(); };
+
+  for (const [id, key] of [['chkBounced', 'bounced'], ['chkShafts', 'shafts'], ['chkRefl', 'reflections'], ['chkFlash', 'flash']]) {
+    $(id).checked = state[key];
+    $(id).onchange = () => { state[key] = $(id).checked; };
+  }
+
+  let drag = null, camRight = [1, 0, 0], camUp = [0, 1, 0];
+  const keys = new Set();
+  canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; };
+  canvas.onpointermove = e => {
+    if (!drag) return;
+    const dx = e.clientX - drag[0], dy = e.clientY - drag[1];
+    drag = [e.clientX, e.clientY];
+    if (state.walkMode) {
+      walkYaw += dx * 0.0045;
+      walkPitch = Math.max(-1.42, Math.min(1.42, walkPitch - dy * 0.0045));
+    } else if (e.shiftKey) {
+      target = add(target, mul(add(mul(camRight, -dx), mul(camUp, dy)), dist * 0.85 / canvas.clientHeight));
+    } else {
+      yaw -= dx * 0.0055;
+      pitch = Math.max(-0.65, Math.min(1.564, pitch + dy * 0.0055));
+    }
+  };
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = () => { drag = null; };
+  canvas.onwheel = e => {
+    e.preventDefault();
+    if (state.walkMode) {
+      const f = [Math.cos(walkYaw) * Math.cos(walkPitch), Math.sin(walkPitch), Math.sin(walkYaw) * Math.cos(walkPitch)];
+      walkEye = add(walkEye, mul(f, -e.deltaY * 0.004));
+    } else {
+      dist = Math.min(48, Math.max(0.45, dist * Math.exp(e.deltaY * 0.001)));
+    }
+  };
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase(); keys.add(k);
+    if (k === 'f') { state.flash = !state.flash; $('chkFlash').checked = state.flash; }
+    if (k === 'g') { state.bounced = !state.bounced; $('chkBounced').checked = state.bounced; }
+    if (k === 'c' && state.walkMode) state.crouch = !state.crouch;
+    if (k === 'escape' && state.walkMode) toggleWalk(false);
+  });
+  window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('statusText').textContent = '图形上下文恢复中…'; });
+  canvas.addEventListener('webglcontextrestored', () => location.reload());
+
+  function drawRange(name) { const r = geo.ranges[name]; if (r && r[1] > 0) gl.drawArrays(gl.TRIANGLES, r[0], r[1]); }
+
+  let lastTime = performance.now(), waveAcc = 0, waveTick = 0;
+  function renderFrame(tSec, dt = 0.016) {
+    if (window.idleStudio || !geo) return;
+    if (state.walkMode) {
+      const spd = (keys.has('shift') ? 4.8 : 2.4) * dt;
+      const fx = Math.cos(walkYaw), fz = Math.sin(walkYaw), rx = -fz, rz = fx;
+      if (keys.has('w')) { walkEye[0] += fx * spd; walkEye[2] += fz * spd; }
+      if (keys.has('s')) { walkEye[0] -= fx * spd; walkEye[2] -= fz * spd; }
+      if (keys.has('d')) { walkEye[0] += rx * spd; walkEye[2] += rz * spd; }
+      if (keys.has('a')) { walkEye[0] -= rx * spd; walkEye[2] -= rz * spd; }
+      const targetY = (state.crouch ? 0.65 : 1.62) + (['ormes', 'hammam', 'iris', 'deluge', 'douches'].includes(state.worldId) && !(Math.abs(walkEye[0]) < 5.8 && Math.abs(walkEye[2]) < 2.8) ? 1.58 : 0.0);
+      walkEye[1] += (targetY - walkEye[1]) * Math.min(1, dt * 7.0);
+    }
+
+    const hasWater = geo.ranges.water && geo.ranges.water[1] > 0;
+    if (hasWater && (state.mode === 1 || state.worldId === 'diner')) {
+      waveAcc += dt;
+      if (waveAcc > 0.032) {
+        waveAcc = 0;
+        if (++waveTick % 26 === 0) disturb(26 + ((waveTick / 26) % 3) * 53, waveTick % 52 ? 5 : 74, 3, 0.022);
+        stepWave(); stepWave();
+      }
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, waveTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, W, H, 0, gl.RGBA, gl.FLOAT, F);
+    }
+
+    let eye, forward;
+    if (state.walkMode) {
+      eye = walkEye;
+      forward = unit([Math.cos(walkYaw) * Math.cos(walkPitch), Math.sin(walkPitch), Math.sin(walkYaw) * Math.cos(walkPitch)]);
+    } else {
+      const dir = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+      eye = add(target, mul(dir, dist));
+      forward = mul(dir, -1);
+    }
+    camRight = unit(cross(forward, Y));
+    camUp = cross(camRight, forward);
+    const fovScale = state.walkMode ? 1.55 : (state.worldId === 'diner' || state.worldId === 'space' ? 1.48 : 1.85);
+    const lens = [fovScale / aspect, fovScale];
+
+    let sunDir, sunColor, clearCol;
+    if (state.worldId === 'diner') {
+      sunDir = unit([0.2, 0.55, 0.80]); sunColor = [0.65, 0.95, 1.55]; clearCol = [0.015, 0.025, 0.05];
+    } else if (state.worldId === 'space') {
+      sunDir = unit([0.45, 0.42, 0.78]); sunColor = [1.4, 1.85, 2.5]; clearCol = [0.008, 0.014, 0.03];
+    } else if (state.worldId === 'filtration') {
+      sunDir = unit([0.82, 0.52, -0.15]); sunColor = [1.8, 2.3, 2.8]; clearCol = [0.03, 0.04, 0.05];
+    } else if (state.worldId === 'deluge') {
+      sunDir = unit([-0.22, 0.85, -0.46]); sunColor = [1.9, 2.4, 3.2]; clearCol = [0.03, 0.05, 0.09];
+    } else if (state.worldId === 'specimen') {
+      sunDir = unit([-0.55, 0.52, 0.65]); sunColor = [3.8, 3.3, 2.6]; clearCol = [0.08, 0.10, 0.11];
+    } else if (state.lightPreset === 3) {
+      sunDir = unit([-0.15, 0.86, -0.48]); sunColor = [4.6, 4.4, 4.8]; clearCol = [0.05, 0.08, 0.11];
+    } else {
+      sunDir = unit([-0.28, 0.56, -0.78]); sunColor = [5.8, 3.8, 2.0]; clearCol = [0.06, 0.07, 0.075];
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFBO);
+    gl.viewport(0, 0, rw, rh);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+    gl.disable(gl.BLEND);
+    gl.clearColor(clearCol[0], clearCol[1], clearCol[2], 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    gl.useProgram(mainP.prog); gl.bindVertexArray(mainVAO);
+    const L = mainP.loc;
+    gl.uniform3fv(L.eye, eye); gl.uniform3fv(L.right, camRight); gl.uniform3fv(L.up, camUp);
+    gl.uniform3fv(L.forward, forward); gl.uniform2fv(L.lens, lens);
+    gl.uniform3fv(L.sunDir, sunDir); gl.uniform3fv(L.sunColor, sunColor);
+    gl.uniform1i(L.uFinish, state.finish); gl.uniform1i(L.uMode, state.mode);
+    gl.uniform1i(L.uLightPreset, state.lightPreset); gl.uniform1i(L.uCut, state.mode === 3 ? 1 : 0);
+    gl.uniform1i(L.uWorld, state.worldIdx);
+    gl.uniform1f(L.uWet, state.wet); gl.uniform1f(L.uMissing, state.missing);
+    gl.uniform1f(L.uSpall, state.spall); gl.uniform1f(L.uCrazing, state.crazing);
+    gl.uniform1f(L.uScale, state.scale); gl.uniform1f(L.uRust, state.rust);
+    gl.uniform1f(L.uAlgae, state.algae); gl.uniform1f(L.uGlazeWave, state.glazeWave);
+    gl.uniform1f(L.uTime, tSec);
+    gl.uniform1f(L.uBounced, state.bounced ? 1.0 : 0.0);
+    gl.uniform1f(L.uReflections, state.reflections ? 1.0 : 0.0);
+    gl.uniform1f(L.uFlash, state.flash ? 1.0 : 0.0);
+    gl.uniform1i(L.field, 0); gl.uniform1i(L.sceneCopy, 1);
+
+    if (state.mode === 3) drawRange('network'); else drawRange('fascia');
+    drawRange('fittings'); drawRange('rails');
+    if (state.mode !== 3) drawRange('hall');
+    if (state.mode === 3) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
+    drawRange('shell');
+    gl.disable(gl.BLEND); gl.depthMask(true);
+
+    if (hasWater && (state.mode === 1 || state.worldId === 'diner')) {
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sceneCopyTex);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, rw, rh);
+      gl.disable(gl.CULL_FACE); drawRange('water'); gl.enable(gl.CULL_FACE);
+    }
+
+    if (state.shafts && geo.shafts.length > 0 && state.mode !== 3) {
+      gl.useProgram(shaftP.prog); gl.bindVertexArray(shaftVAO);
+      gl.uniform3fv(shaftP.loc.eye, eye); gl.uniform3fv(shaftP.loc.right, camRight);
+      gl.uniform3fv(shaftP.loc.up, camUp); gl.uniform3fv(shaftP.loc.forward, forward);
+      gl.uniform2fv(shaftP.loc.lens, lens); gl.uniform1i(shaftP.loc.uLightPreset, state.lightPreset);
+      gl.uniform1i(shaftP.loc.uWorld, state.worldIdx);
+      gl.uniform1f(shaftP.loc.uTime, tSec); gl.uniform1f(shaftP.loc.uShaftStrength, 0.36);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+      gl.drawArrays(gl.TRIANGLES, 0, geo.shafts.length / 9);
+      gl.disable(gl.BLEND); gl.depthMask(true);
+    }
+
+    // Bloom + HDR Composite
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(emptyVAO);
+    gl.useProgram(bloomP.prog); gl.viewport(0, 0, bw, bh);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO_A);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+    gl.uniform1i(bloomP.loc.srcTex, 2); gl.uniform1i(bloomP.loc.uExtract, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO_B);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bloomTexA);
+    gl.uniform1i(bloomP.loc.srcTex, 3); gl.uniform1i(bloomP.loc.uExtract, 0); gl.uniform2f(bloomP.loc.texelDir, 1.0 / bw, 0.0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFBO_A);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, bloomTexB);
+    gl.uniform1i(bloomP.loc.srcTex, 4); gl.uniform2f(bloomP.loc.texelDir, 0.0, 1.0 / bh); gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, rw, rh);
+    gl.useProgram(compP.prog);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bloomTexA);
+    gl.uniform1i(compP.loc.hdrTex, 2); gl.uniform1i(compP.loc.bloomTex, 3);
+    gl.uniform1f(compP.loc.uExposure, state.exposure); gl.uniform1f(compP.loc.uVignette, state.vignette); gl.uniform1f(compP.loc.uSharpness, 0.85);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) * 0.001);
+    lastTime = now;
+    renderFrame(now * 0.001, dt);
+    requestAnimationFrame(loop);
+  }
+
+  // Native Tiles Mother Shell Bridge (matches 10C shell contract: studioSelect, fitStudio, idleStudio!)
+  window.idleStudio = false;
+  window.studioSelect = (c, id) => { loadWorld(id || 'ormes', false); };
+  window.fitStudio = () => { $('btnReset').click(); };
+  window.TilesMother10F = { TILE_FINISHES, AGING_PRESETS, WORLDS, evaluateTile, loadWorld, applyAgingPreset, state };
+
+  window.addEventListener('resize', resize);
+  resize();
+  const initWorld = location.hash.replace('#', '') || 'ormes';
+  loadWorld(initWorld, false);
+  requestAnimationFrame(loop);
+}
+
+startWorkbench10F();
+</script>
+</body>
+</html>
