@@ -621,8 +621,8 @@ function buildWorldGeometry(worldId) {
       for (let iu = 0; iu < segU; iu++) {
         const u0 = (iu / segU) * 2 * pi, u1 = ((iu + 1) / segU) * 2 * pi;
         const pt = (u, v) => [Math.cos(v) * Math.cos(u) * R, Math.sin(v) * R, Math.cos(v) * Math.sin(u) * R];
-        // Inward facing sphere
-        quad(pt(u0, v0), pt(u0, v1), pt(u1, v1), pt(u1, v0), 22);
+        // Inward facing sphere (CCW viewed from inside)
+        quad(pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1), 22);
       }
     }
     end('hall');
